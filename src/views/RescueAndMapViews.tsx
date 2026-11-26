@@ -2,21 +2,29 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Building2,
   CheckCircle2,
   ClipboardCheck,
   ExternalLink,
   Flag,
+  HeartHandshake,
   Hospital,
+  Info,
   LocateFixed,
   Map as MapIcon,
   MapPin,
   Phone,
   Search,
+  ShieldAlert,
   ShieldCheck,
   UserCheck,
   WifiOff,
 } from 'lucide-react';
 import { LeafletMapView } from '../components/LeafletMapView';
+import {
+  OFFICIAL_RESCUE_CONTACTS,
+  type OfficialRescueContact,
+} from '../data/rescueHelplines';
 import type { TranslationDictionary } from '../i18n/translations';
 import type {
   HospitalRecord,
@@ -105,6 +113,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
   onSignIn,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [rescueFilter, setRescueFilter] = useState<'all' | 'government_helpline' | 'ngo_rescue'>('all');
   const [reportText, setReportText] = useState('');
   const [reportSubmitted, setReportSubmitted] = useState(false);
 
@@ -186,6 +195,31 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
       );
     });
   }, [hospitals, searchQuery]);
+
+  const filteredHelplines = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return OFFICIAL_RESCUE_CONTACTS.filter((contact) => {
+      if (rescueFilter !== 'all' && contact.group !== rescueFilter) return false;
+      if (!q) return true;
+      return (
+        contact.organisationName.toLowerCase().includes(q) ||
+        contact.categoryLabel.toLowerCase().includes(q) ||
+        contact.serviceArea.toLowerCase().includes(q) ||
+        contact.purpose.toLowerCase().includes(q) ||
+        contact.numbers.some((n) => n.displayNumber.toLowerCase().includes(q))
+      );
+    });
+  }, [searchQuery, rescueFilter]);
+
+  const governmentHelplines = useMemo(
+    () => filteredHelplines.filter((c) => c.group === 'government_helpline'),
+    [filteredHelplines]
+  );
+
+  const ngoHelplines = useMemo(
+    () => filteredHelplines.filter((c) => c.group === 'ngo_rescue'),
+    [filteredHelplines]
+  );
 
   const DemoBanner = () => (
     <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1106,14 +1140,168 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     );
   }
 
-  // Screen 12: Nearby Rescuer Search
+  const renderHelplineCard = (contact: OfficialRescueContact) => {
+    const isGov = contact.group === 'government_helpline';
+    const hasNonSnakeWarning = Boolean(contact.notForRoutineSnakeRescueWarning);
+    const isUnverified = contact.verificationStatus === 'requires_verification';
+
+    return (
+      <article
+        key={contact.id}
+        className={`rounded-2xl bg-white p-5 border border-[#252C28]/10 border-l-4 ${
+          isGov ? 'border-l-[#103426]' : 'border-l-[#B69A55]'
+        } flex flex-col justify-between gap-4`}
+      >
+        <div className="space-y-3">
+          {/* Type & Verification Distinction */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                isGov
+                  ? 'bg-[#DCE7DA] text-[#103426]'
+                  : 'bg-[#F6F3E9] text-[#7D6326] border border-[#B69A55]/35'
+              }`}
+            >
+              {isGov ? (
+                <Building2 className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <HeartHandshake className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{contact.categoryLabel}</span>
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                isUnverified
+                  ? 'bg-amber-100 text-amber-950 border border-amber-300'
+                  : 'bg-[#DCE7DA]/65 text-[#174B35]'
+              }`}
+            >
+              {isUnverified ? (
+                <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{isUnverified ? 'Requires Verification' : 'Verified Source'}</span>
+            </span>
+          </div>
+
+          {/* Organisation Name */}
+          <div>
+            <h3 className="font-editorial text-xl font-semibold text-[#103426]">
+              {contact.organisationName}
+            </h3>
+          </div>
+
+          {/* Service Area & Purpose */}
+          <dl className="space-y-2 text-xs text-[#252C28]/85 leading-relaxed">
+            <div>
+              <dt className="font-semibold text-[#103426] inline">Service Area: </dt>
+              <dd className="inline">{contact.serviceArea}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#103426] inline">Purpose: </dt>
+              <dd className="inline">{contact.purpose}</dd>
+            </div>
+          </dl>
+
+          {/* 1926 Caller Guidance */}
+          {contact.callerGuidance && (
+            <div className="rounded-xl bg-[#DCE7DA]/45 border border-[#174B35]/20 p-3 flex items-start gap-2 text-xs text-[#103426] leading-relaxed">
+              <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#174B35]" />
+              <p>{contact.callerGuidance}</p>
+            </div>
+          )}
+
+          {/* Non-Dedicated Snake Rescue Warning */}
+          {hasNonSnakeWarning && (
+            <div
+              role="note"
+              className="rounded-xl bg-red-50 border border-red-200 p-3 flex items-start gap-2 text-xs text-red-950 leading-relaxed"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-red-700" />
+              <p className="font-medium">{contact.notForRoutineSnakeRescueWarning}</p>
+            </div>
+          )}
+
+          {/* Verification Note when verification is required */}
+          {isUnverified && (
+            <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs text-amber-950 leading-relaxed">
+              <span className="font-semibold">Verification Notice: </span>
+              {contact.verificationNote}
+            </div>
+          )}
+        </div>
+
+        {/* Clickable Call Now Buttons + Official Sources + Last Verified */}
+        <div className="pt-3 border-t border-[#252C28]/10 space-y-3">
+          <div className="space-y-2">
+            {contact.numbers.map((num) => (
+              <div
+                key={`${contact.id}-${num.displayNumber}`}
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl bg-[#F6F3E9] p-2.5 border border-[#252C28]/10"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-[#252C28]/70">{num.label}</p>
+                  <p className="text-base font-mono font-bold text-[#103426] tabular-nums">
+                    {num.displayNumber}
+                  </p>
+                </div>
+                <a
+                  href={num.telHref}
+                  aria-label={`Call Now ${contact.organisationName} at ${num.displayNumber}`}
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-colors w-full sm:w-auto shrink-0 ${
+                    hasNonSnakeWarning
+                      ? isUnverified
+                        ? 'bg-amber-800 hover:bg-amber-900'
+                        : 'bg-red-700 hover:bg-red-800'
+                      : 'bg-[#174B35] hover:bg-[#103426]'
+                  }`}
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                  <span>Call Now</span>
+                </a>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-[11px] text-[#252C28]/70">
+            <p className="tabular-nums">
+              <span className="font-semibold text-[#103426]">Last Verified:</span>{' '}
+              {contact.lastVerifiedDate}
+              {!isUnverified && ` · ${contact.verificationNote}`}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-semibold text-[#103426]">Official Source:</span>
+              {contact.officialSources.map((src) => (
+                <a
+                  key={src.url}
+                  href={src.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-[#174B35] hover:underline"
+                >
+                  <span>{src.label}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  // Screen 12: Rescue Helplines & Verified Wildlife Rescue Directory
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-[#B69A55]">Trained Wildlife Professionals</p>
+          <p className="text-xs font-medium text-[#B69A55]">
+            Government Forest Helplines &amp; Verified Rescue NGOs
+          </p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-            Verified Snake Rescuer Directory
+            Snake &amp; Wildlife Rescue Directory
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1136,84 +1324,165 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         </div>
       </div>
 
-      <DemoBanner />
-      <LocationConsentBar />
-
-      <div className="relative">
-        <Search className="h-4 w-4 text-[#252C28]/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search by city, district, state, PIN code, or service area..."
-          className="w-full rounded-xl border border-[#252C28]/15 bg-white pl-10 pr-4 py-3 text-sm"
-        />
+      {/* Important Scope & Safety Notice */}
+      <div className="rounded-2xl bg-white p-4 border border-[#252C28]/10 flex items-start gap-3 text-xs text-[#252C28]/85 leading-relaxed">
+        <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#174B35]" />
+        <div className="space-y-1">
+          <p className="font-semibold text-[#103426]">
+            Keep a safe distance first — do not attempt to catch or handle the snake.
+          </p>
+          <p>
+            Below are verified Government Forest Department helplines, official emergency/crime reporting numbers, and regional NGO rescue services. NGO rescue units operate only in their listed service areas and do not cover all Indian states.
+          </p>
+        </div>
       </div>
 
-      {isOnline ? (
-        <LeafletMapView
-          rescuers={filteredRescuers}
-          hospitals={[]}
-          userLocation={userLocation}
-          onSelectRescuer={onSelectRescuer}
-          heightClass="h-72"
-        />
-      ) : (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950 flex items-center gap-2">
-          <WifiOff className="h-4 w-4" />
-          <span>{t.common.onlineRequired}</span>
+      {/* Search & Category Filter */}
+      <div className="flex flex-col md:flex-row md:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="h-4 w-4 text-[#252C28]/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by organisation, state, city, or phone number..."
+            className="w-full rounded-xl border border-[#252C28]/15 bg-white pl-10 pr-4 py-3 text-sm"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter rescue contacts by type">
+          {[
+            { id: 'all' as const, label: 'All Contacts' },
+            { id: 'government_helpline' as const, label: 'Government Helplines' },
+            { id: 'ngo_rescue' as const, label: 'NGO Rescue Services' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={rescueFilter === tab.id}
+              onClick={() => setRescueFilter(tab.id)}
+              className={`rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                rescueFilter === tab.id
+                  ? 'bg-[#174B35] text-white'
+                  : 'bg-white border border-[#252C28]/15 text-[#103426] hover:bg-[#DCE7DA]/50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Empty Search Fallback */}
+      {filteredHelplines.length === 0 && filteredRescuers.length === 0 && (
+        <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center space-y-2">
+          <p className="font-semibold text-[#103426]">No contacts match this search filter.</p>
+          <p className="text-xs text-[#252C28]/75">
+            Clear your search or select &ldquo;All Contacts&rdquo; to view National Forest Helpline (1926), UP Forest Department, Wildlife SOS regional numbers, and emergency contacts.
+          </p>
         </div>
       )}
 
-      {filteredRescuers.length === 0 ? (
-        <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center space-y-3">
-          <p className="font-semibold text-[#103426]">No verified rescuers listed for this search yet.</p>
-          <p className="text-xs text-[#252C28]/75 max-w-md mx-auto">
-            In an immediate encounter, keep a safe distance, contact your local State Forest Department Wildlife Helpline or emergency helpline 112, and never attempt to catch the snake yourself.
-          </p>
-          <button
-            type="button"
-            onClick={() => onToggleDemoData(true)}
-            className="rounded-xl border border-[#174B35]/30 px-4 py-2 text-xs font-semibold text-[#174B35] cursor-pointer"
-          >
-            Preview Demo Sample Records
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredRescuers.map((rescuer) => (
-            <div
-              key={rescuer.id}
-              className="rounded-2xl bg-white p-5 border border-[#252C28]/10 flex flex-col justify-between gap-4"
-            >
-              <div className="space-y-1.5">
-                <p
-                  className={`text-xs font-semibold ${
-                    rescuer.isDemo ? 'text-amber-800' : 'text-[#174B35]'
-                  }`}
-                >
-                  {rescuer.isDemo ? 'DEMO DATA — Sample Only' : 'Verified Rescuer'} ·{' '}
-                  {rescuer.availability}
-                </p>
-                <h3 className="font-editorial text-xl font-semibold text-[#103426]">{rescuer.name}</h3>
-                <p className="text-xs text-[#252C28]/75">
-                  {rescuer.city}, {rescuer.state} {rescuer.pinCode ? `· PIN ${rescuer.pinCode}` : ''}
-                </p>
-                <p className="text-xs text-[#252C28]/80">{rescuer.serviceArea}</p>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#252C28]/10">
-                <span className="text-xs font-mono text-[#252C28]/70 tabular-nums">{rescuer.phone}</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectRescuer(rescuer)}
-                  className="text-xs font-semibold text-[#174B35] hover:underline cursor-pointer"
-                >
-                  Open Profile
-                </button>
-              </div>
+      {/* Section 1: Government Helplines */}
+      {governmentHelplines.length > 0 && (
+        <section aria-labelledby="gov-helplines-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-[#103426]" />
+              <h2 id="gov-helplines-heading" className="font-editorial text-2xl font-semibold text-[#103426]">
+                Government Forest &amp; Emergency Helplines
+              </h2>
             </div>
-          ))}
-        </div>
+            <span className="text-xs font-medium text-[#174B35]">
+              Public Statutory &amp; Official Numbers
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {governmentHelplines.map(renderHelplineCard)}
+          </div>
+        </section>
+      )}
+
+      {/* Section 2: Verified NGO Wildlife Rescue Services */}
+      {ngoHelplines.length > 0 && (
+        <section aria-labelledby="ngo-rescue-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <HeartHandshake className="h-5 w-5 text-[#B69A55]" />
+              <h2 id="ngo-rescue-heading" className="font-editorial text-2xl font-semibold text-[#103426]">
+                NGO Wildlife Rescue Organisations
+              </h2>
+            </div>
+            <span className="text-xs font-medium text-[#7D6326]">
+              Regional Coverage Only (Specific Cities / States)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {ngoHelplines.map(renderHelplineCard)}
+          </div>
+        </section>
+      )}
+
+      {/* Section 3: Administrator-Verified Individual Rescuers (Live Firestore Only — Zero Demo Data) */}
+      {filteredRescuers.length > 0 && (
+        <section aria-labelledby="local-rescuers-heading" className="space-y-4 pt-2 border-t border-[#252C28]/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="local-rescuers-heading" className="font-editorial text-2xl font-semibold text-[#103426]">
+              Verified Local Wildlife Rescuers
+            </h2>
+            <span className="text-xs font-medium text-[#174B35]">
+              Administrator-Approved Directory
+            </span>
+          </div>
+
+          <LocationConsentBar />
+
+          {isOnline && (
+            <LeafletMapView
+              rescuers={filteredRescuers}
+              hospitals={[]}
+              userLocation={userLocation}
+              onSelectRescuer={onSelectRescuer}
+              heightClass="h-72"
+            />
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredRescuers.map((rescuer) => (
+              <div
+                key={rescuer.id}
+                className="rounded-2xl bg-white p-5 border border-[#252C28]/10 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-[#174B35]">
+                    Verified Rescuer · {rescuer.availability}
+                  </p>
+                  <h3 className="font-editorial text-xl font-semibold text-[#103426]">{rescuer.name}</h3>
+                  <p className="text-xs text-[#252C28]/75">
+                    {rescuer.city}, {rescuer.state} {rescuer.pinCode ? `· PIN ${rescuer.pinCode}` : ''}
+                  </p>
+                  <p className="text-xs text-[#252C28]/80">{rescuer.serviceArea}</p>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#252C28]/10">
+                  <a
+                    href={`tel:${rescuer.phone}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B35] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#103426]"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    <span>Call Now · {rescuer.phone}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onSelectRescuer(rescuer)}
+                    className="text-xs font-semibold text-[#174B35] hover:underline cursor-pointer"
+                  >
+                    Open Profile
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

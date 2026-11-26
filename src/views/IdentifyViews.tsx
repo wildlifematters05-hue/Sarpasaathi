@@ -29,11 +29,21 @@ interface IdentifyFlowProps {
   isSignedIn: boolean;
   speciesCatalog: SpeciesProfile[];
   currentResult: IdentificationResultData | null;
+  initialPreview?: ProcessedImagePayload | null;
+  identifyError?: string | null;
+  onPreviewChange?: (payload: ProcessedImagePayload | null) => void;
+  onClearIdentifyError?: () => void;
   onBack: () => void;
   onNavigate: (route: ScreenRoute) => void;
   onOpenSpecies: (species: SpeciesProfile) => void;
   onSubmitImage: (payload: ProcessedImagePayload) => Promise<void>;
   onSubmitFeedback: (helpful: boolean, comment: string) => Promise<void>;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
@@ -43,6 +53,10 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   isSignedIn,
   speciesCatalog,
   currentResult,
+  initialPreview = null,
+  identifyError = null,
+  onPreviewChange,
+  onClearIdentifyError,
   onBack,
   onNavigate,
   onOpenSpecies,
@@ -51,7 +65,8 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
 }) => {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const [previewPayload, setPreviewPayload] = useState<ProcessedImagePayload | null>(null);
+  const [previewPayload, setPreviewPayload] = useState<ProcessedImagePayload | null>(initialPreview);
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [feedbackSent, setFeedbackSent] = useState<boolean>(false);
   const [showReportForm, setShowReportForm] = useState(false);
@@ -61,6 +76,10 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setPreviewPayload(initialPreview ?? null);
+  }, [initialPreview]);
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -112,14 +131,21 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError(null);
+    onClearIdentifyError?.();
     const file = e.target.files?.[0];
     if (!file) return;
+    setIsProcessingFile(true);
     try {
       const compressed = await compressImageFile(file);
       setPreviewPayload(compressed);
+      onPreviewChange?.(compressed);
       stopCamera();
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Unable to process selected image.');
+    } finally {
+      setIsProcessingFile(false);
+      // Reset input so users on iPhone/Android can re-select the same file or retry after an error
+      e.target.value = '';
     }
   };
 
@@ -229,6 +255,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             type="button"
             onClick={() => {
               setPreviewPayload(null);
+              onPreviewChange?.(null);
               setFeedbackSent(false);
               setShowReportForm(false);
               onNavigate('identify_camera');
@@ -295,7 +322,11 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => onNavigate('identify_camera')}
+                onClick={() => {
+                  setPreviewPayload(null);
+                  onPreviewChange?.(null);
+                  onNavigate('identify_camera');
+                }}
                 className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-medium text-white hover:bg-[#103426] cursor-pointer"
               >
                 {t.identify.tryAnotherPhoto}
@@ -311,7 +342,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
           </div>
         )}
 
-        {/* Main Result Grid */}
+        {/* Main Result Grid: Photo Preview + Core Identification */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
           <div className="md:col-span-5 rounded-2xl bg-white border border-[#252C28]/10 overflow-hidden flex flex-col">
             {currentResult.submittedImageDataUrl ? (
@@ -327,65 +358,124 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             )}
           </div>
 
-          <div className="md:col-span-7 rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
+          <div className="md:col-span-7 rounded-2xl bg-white p-5 sm:p-6 border border-[#252C28]/10 space-y-4">
+            {/* 1. Common Name & 2. Scientific Name */}
             <div>
               <p className="text-xs font-medium text-[#B69A55]">
-                AI Preliminary Assessment · {currentResult.confidenceCategory}
+                Common Name · Preliminary Suggestion
               </p>
               <h2 className="mt-1 font-editorial text-2xl sm:text-3xl font-semibold text-[#103426]">
                 {currentResult.possibleCommonName}
               </h2>
-              <p className="text-sm italic text-[#252C28]/80">
-                {currentResult.scientificName} · Family: {currentResult.family} · Genus: {currentResult.genus}
+              <p className="mt-1 text-sm text-[#252C28]/80">
+                <span className="font-medium text-[#252C28]/65">Scientific name: </span>
+                <span className="italic font-semibold text-[#103426]">{currentResult.scientificName}</span>
+                {currentResult.family && currentResult.family !== 'Not applicable'
+                  ? ` · Family: ${currentResult.family}`
+                  : ''}
+                {currentResult.genus && currentResult.genus !== 'Not applicable'
+                  ? ` · Genus: ${currentResult.genus}`
+                  : ''}
               </p>
             </div>
 
-            <div className="border-t border-[#252C28]/10 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div>
-                <p className="text-xs text-[#252C28]/60">Medical Significance Category</p>
-                <p className="font-semibold text-[#103426]">{currentResult.medicalSignificanceCategory}</p>
-              </div>
-              <div>
-                <p className="text-xs text-[#252C28]/60">Expert Verification</p>
-                <p className="font-semibold text-[#103426]">Recommended before certainty</p>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs font-semibold text-[#103426]">Observed Visual Features (AI)</p>
-              {currentResult.visualFeatures.length > 0 ? (
-                <ul className="mt-1.5 list-disc list-inside text-sm text-[#252C28]/80 space-y-1">
-                  {currentResult.visualFeatures.map((feat, i) => (
-                    <li key={i}>{feat}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-[#252C28]/70">
-                  Clear diagnostic features were not visible in the submitted frame.
+            {/* 3. Possible Identification & Uncertainty + 4. Venomous / Non-Venomous Status */}
+            <div className="border-t border-[#252C28]/10 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl bg-[#F6F3E9] p-3.5 border border-[#252C28]/10">
+                <p className="text-xs font-medium text-[#252C28]/65">Venomous / Non-Venomous Status</p>
+                <p
+                  className={`mt-1 font-semibold ${
+                    currentResult.medicalSignificanceCategory === 'Medically significant' ||
+                    currentResult.medicalSignificanceCategory === 'Venomous (non-Big-Four)'
+                      ? 'text-red-800'
+                      : currentResult.medicalSignificanceCategory === 'Non-venomous'
+                      ? 'text-[#174B35]'
+                      : 'text-amber-900'
+                  }`}
+                >
+                  {currentResult.medicalSignificanceCategory}
                 </p>
-              )}
+              </div>
+              <div className="rounded-xl bg-[#F6F3E9] p-3.5 border border-[#252C28]/10">
+                <p className="text-xs font-medium text-[#252C28]/65">Possible Identification &amp; Uncertainty</p>
+                <p className="mt-1 font-semibold text-[#103426]">{currentResult.confidenceCategory}</p>
+              </div>
             </div>
 
-            <div className="rounded-xl bg-[#F6F3E9] p-4 text-sm text-[#252C28]">
-              <p className="font-semibold text-[#103426]">Immediate Safety Guidance</p>
-              <p className="mt-1 text-[#252C28]/85">{currentResult.safetyGuidance}</p>
+            <div className="text-sm text-[#252C28]/85 leading-relaxed">
+              <p className="text-xs font-semibold text-[#103426]">Uncertainty Assessment</p>
+              <p className="mt-1">{currentResult.uncertaintyExplanation}</p>
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-1">
+            {/* 8. Safety Precautions */}
+            <div className="rounded-xl bg-[#F6F3E9] p-4 border border-[#252C28]/10 text-sm text-[#252C28]">
+              <p className="font-semibold text-[#103426]">Safety Precautions</p>
+              <p className="mt-1 text-[#252C28]/85 leading-relaxed">{currentResult.safetyGuidance}</p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => onNavigate('identify_alternatives')}
-                className="rounded-xl border border-[#174B35]/30 px-4 py-2 text-xs font-medium text-[#174B35] hover:bg-[#DCE7DA]/40 cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border border-[#174B35]/30 px-4 py-2.5 text-xs font-medium text-[#174B35] hover:bg-[#DCE7DA]/40 cursor-pointer text-center"
               >
                 View Alternatives &amp; Uncertainty ({currentResult.alternatives.length})
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('rescuer_search')}
-                className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-medium text-white hover:bg-[#103426] cursor-pointer"
+                className="w-full sm:w-auto rounded-xl bg-[#174B35] px-4 py-2.5 text-xs font-medium text-white hover:bg-[#103426] cursor-pointer text-center"
               >
                 {t.identify.findNearestRescuer}
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 5. Physical Characteristics, 6. Habitat & Distribution, 7. Diet & Behaviour */}
+        <div className="rounded-2xl bg-white p-5 sm:p-6 border border-[#252C28]/10 space-y-5">
+          <div className="border-b border-[#252C28]/10 pb-3">
+            <p className="text-xs font-medium text-[#B69A55]">Detailed Species Profile Notes (AI Preliminary)</p>
+            <h3 className="font-editorial text-xl font-semibold text-[#103426]">
+              Morphology, Distribution &amp; Ecology
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+            <div className="rounded-xl bg-[#F6F3E9]/70 p-4 border border-[#252C28]/10 space-y-2">
+              <p className="text-xs font-semibold text-[#103426]">Physical Characteristics</p>
+              <p className="text-[#252C28]/85 leading-relaxed">
+                {currentResult.physicalCharacteristics ||
+                  matchedSpecies?.identificationCharacteristics ||
+                  'Inconclusive from this photograph — clear species-level traits could not be confirmed.'}
+              </p>
+              {currentResult.visualFeatures.length > 0 && (
+                <ul className="pt-1 list-disc list-inside text-xs text-[#252C28]/80 space-y-1">
+                  {currentResult.visualFeatures.map((feat, i) => (
+                    <li key={i}>{feat}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="rounded-xl bg-[#F6F3E9]/70 p-4 border border-[#252C28]/10 space-y-2">
+              <p className="text-xs font-semibold text-[#103426]">Habitat &amp; Geographical Distribution</p>
+              <p className="text-[#252C28]/85 leading-relaxed">
+                {currentResult.habitatAndDistribution ||
+                  (matchedSpecies
+                    ? `${matchedSpecies.distribution} Habitats: ${matchedSpecies.habitats.join(', ')}.`
+                    : 'Inconclusive from this photograph — distribution could not be confirmed.')}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-[#F6F3E9]/70 p-4 border border-[#252C28]/10 space-y-2">
+              <p className="text-xs font-semibold text-[#103426]">Diet &amp; Behaviour</p>
+              <p className="text-[#252C28]/85 leading-relaxed">
+                {currentResult.dietAndBehaviour ||
+                  (matchedSpecies
+                    ? `Diet: ${matchedSpecies.diet} Behaviour: ${matchedSpecies.behaviour}`
+                    : 'Inconclusive from this photograph — diet and behaviour could not be confirmed.')}
+              </p>
             </div>
           </div>
         </div>
@@ -551,12 +641,12 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
       )}
 
       {/* Camera / Upload Controls */}
-      <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-5">
-        <div className="flex flex-wrap gap-3">
+      <div className="rounded-2xl bg-white p-5 sm:p-6 border border-[#252C28]/10 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
           <button
             type="button"
             onClick={cameraActive ? stopCamera : handleRequestCamera}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#174B35] px-5 py-3 text-sm font-medium text-white hover:bg-[#103426] transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#174B35] px-5 py-3 text-sm font-medium text-white hover:bg-[#103426] transition-colors cursor-pointer"
           >
             <Camera className="h-4 w-4" />
             <span>{cameraActive ? 'Close Camera' : t.identify.openCamera}</span>
@@ -564,24 +654,25 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
 
           <button
             type="button"
+            disabled={isProcessingFile}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#DCE7DA] px-5 py-3 text-sm font-medium text-[#103426] hover:bg-[#DCE7DA]/80 transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#DCE7DA] px-5 py-3 text-sm font-medium text-[#103426] hover:bg-[#DCE7DA]/80 disabled:opacity-60 transition-colors cursor-pointer"
           >
             <Upload className="h-4 w-4" />
-            <span>{t.identify.uploadGallery}</span>
+            <span>{isProcessingFile ? 'Preparing image...' : t.identify.uploadGallery}</span>
           </button>
 
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
             onChange={handleFileChange}
             className="hidden"
           />
         </div>
 
         <p className="text-xs text-[#252C28]/65">
-          Accepted formats: JPEG, PNG, WebP (compressed automatically up to 5 MB). Photographs are analyzed via our secure server endpoint and are not retained permanently unless you choose to save a sighting.
+          Accepted formats: JPEG, PNG, WebP (and HEIC/HEIF where supported by your browser; automatically resized up to 5 MB). Photographs are analyzed via our secure server endpoint and are not retained permanently unless you choose to save a sighting.
         </p>
 
         {cameraError && (
@@ -590,9 +681,10 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
           </div>
         )}
 
-        {uploadError && (
-          <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-900">
-            {uploadError}
+        {(uploadError || identifyError) && (
+          <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-3.5 text-xs sm:text-sm text-red-900 flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 text-red-700 shrink-0 mt-0.5" />
+            <span>{uploadError || identifyError}</span>
           </div>
         )}
 
@@ -637,20 +729,33 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                 alt="Selected snake photograph preview"
                 className="w-full max-h-96 object-contain mx-auto"
               />
+              <div className="px-4 py-2.5 border-t border-[#252C28]/10 bg-white/80 flex flex-wrap items-center justify-between gap-2 text-xs text-[#252C28]/70">
+                <span className="truncate max-w-xs">
+                  {previewPayload.fileName ? previewPayload.fileName : 'Captured photograph'}
+                </span>
+                <span>
+                  JPEG · {formatFileSize(previewPayload.sizeBytes)}
+                </span>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setPreviewPayload(null)}
-                className="rounded-xl border border-[#252C28]/20 px-4 py-2.5 text-sm font-medium text-[#252C28] hover:bg-[#F6F3E9] cursor-pointer"
+                onClick={() => {
+                  setPreviewPayload(null);
+                  onPreviewChange?.(null);
+                  setUploadError(null);
+                  onClearIdentifyError?.();
+                }}
+                className="w-full sm:w-auto rounded-xl border border-[#252C28]/20 px-4 py-2.5 text-sm font-medium text-[#252C28] hover:bg-[#F6F3E9] cursor-pointer text-center"
               >
                 {t.identify.retake}
               </button>
               <button
                 type="button"
-                disabled={!isOnline}
+                disabled={!isOnline || isProcessingFile}
                 onClick={() => onSubmitImage(previewPayload)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#174B35] px-6 py-3 text-sm font-semibold text-white hover:bg-[#103426] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#174B35] px-6 py-3 text-sm font-semibold text-white hover:bg-[#103426] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <span>{t.identify.submitIdentify}</span>
               </button>

@@ -177,6 +177,9 @@ export interface IdentificationResultData {
   genus: string;
   confidenceCategory: 'Higher confidence' | 'Moderate confidence' | 'Low confidence' | 'Unidentifiable';
   visualFeatures: string[];
+  physicalCharacteristics?: string;
+  habitatAndDistribution?: string;
+  dietAndBehaviour?: string;
   alternatives: IdentificationAlternative[];
   medicalSignificanceCategory:
     | 'Medically significant'

@@ -13,7 +13,7 @@ import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { DEMO_HOSPITALS, DEMO_RESCUERS, DEMO_SIGHTINGS } from './data/demoRecords';
+import { DEMO_HOSPITALS, DEMO_SIGHTINGS } from './data/demoRecords';
 import { LEARNING_LESSONS } from './data/educationSeed';
 import { SPECIES_SEED } from './data/speciesSeed';
 import { auth, testFirestoreConnection } from './firebase';
@@ -165,6 +165,8 @@ export default function App() {
   const [selectedLesson, setSelectedLesson] = useState<LearningLesson>(LEARNING_LESSONS[0]);
   const [selectedRescuer, setSelectedRescuer] = useState<RescuerRecord | null>(null);
   const [identificationResult, setIdentificationResult] = useState<IdentificationResultData | null>(null);
+  const [pendingImagePayload, setPendingImagePayload] = useState<ProcessedImagePayload | null>(null);
+  const [identifyError, setIdentifyError] = useState<string | null>(null);
 
   // Voluntary Geolocation
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -185,8 +187,8 @@ export default function App() {
   }, [speciesCatalog]);
 
   const displayedRescuers = useMemo(() => {
-    return showDemoData ? [...liveRescuers, ...DEMO_RESCUERS] : liveRescuers;
-  }, [liveRescuers, showDemoData]);
+    return liveRescuers;
+  }, [liveRescuers]);
 
   const displayedHospitals = useMemo(() => {
     return showDemoData ? [...liveHospitals, ...DEMO_HOSPITALS] : liveHospitals;
@@ -421,6 +423,8 @@ export default function App() {
   const handleSubmitImage = useCallback(
     async (payload: ProcessedImagePayload) => {
       setBannerNotice(null);
+      setIdentifyError(null);
+      setPendingImagePayload(payload);
       navigate('identify_loading');
       try {
         const res = await fetch('/api/identify', {
@@ -433,11 +437,27 @@ export default function App() {
           }),
         });
 
-        const data = (await res.json()) as {
+        const rawText = await res.text();
+        let data: {
           ok?: boolean;
           result?: IdentificationResultData;
           error?: string;
-        };
+        } = {};
+        if (rawText) {
+          try {
+            data = JSON.parse(rawText) as {
+              ok?: boolean;
+              result?: IdentificationResultData;
+              error?: string;
+            };
+          } catch {
+            throw new Error(
+              res.ok
+                ? 'Received an unexpected response from the identification server.'
+                : `Identification service returned HTTP ${res.status}. Please try again.`
+            );
+          }
+        }
 
         if (!res.ok || !data.ok || !data.result) {
           throw new Error(
@@ -455,6 +475,8 @@ export default function App() {
           matchedSpeciesId: matched?.id,
         };
 
+        setPendingImagePayload(null);
+        setIdentifyError(null);
         setIdentificationResult(enriched);
         navigate('identify_results');
 
@@ -464,12 +486,14 @@ export default function App() {
           setIdentificationHistory(refreshed);
         }
       } catch (err) {
+        const errorMsg =
+          err instanceof Error
+            ? err.message
+            : 'Identification failed. Keep a safe distance and contact a verified rescuer.';
+        setIdentifyError(errorMsg);
         setBannerNotice({
           type: 'error',
-          message:
-            err instanceof Error
-              ? err.message
-              : 'Identification failed. Keep a safe distance and contact a verified rescuer.',
+          message: errorMsg,
         });
         navigate('identify_camera');
       }
@@ -688,6 +712,14 @@ export default function App() {
               isSignedIn={Boolean(firebaseUser)}
               speciesCatalog={speciesCatalog}
               currentResult={identificationResult}
+              initialPreview={pendingImagePayload}
+              identifyError={identifyError}
+              onPreviewChange={(payload) => {
+                setPendingImagePayload(payload);
+                setIdentifyError(null);
+                setBannerNotice(null);
+              }}
+              onClearIdentifyError={() => setIdentifyError(null)}
               onBack={() => navigate('home')}
               onNavigate={navigate}
               onOpenSpecies={(sp) => {
