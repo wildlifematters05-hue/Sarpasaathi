@@ -952,7 +952,7 @@ export default function App() {
             <div className="space-y-1.5">
               <BrandLogo variant="dark" showTagline taglineText={t.tagline} />
               <p className="text-xs font-medium text-[#B69A55]">
-                A Project by Untamed Chronicles
+                A Project by Untamed Chronicles (Rahul Mishra)
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-5 text-xs text-[#DCE7DA]">

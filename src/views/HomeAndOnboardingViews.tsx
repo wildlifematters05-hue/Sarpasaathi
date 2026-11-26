@@ -62,8 +62,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
             <p className="text-xs font-medium tracking-[0.18em] text-[#174B35]">{t.missionLead}</p>
             <p className="text-sm font-semibold tracking-wide text-[#B69A55]">
               {language === 'hi'
-                ? 'Untamed Chronicles द्वारा एक परियोजना'
-                : 'A Project by Untamed Chronicles'}
+                ? 'Untamed Chronicles द्वारा एक परियोजना (Rahul Mishra)'
+                : 'A Project by Untamed Chronicles (Rahul Mishra)'}
             </p>
           </div>
           <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#103426] leading-[1.15] [text-wrap:balance]">
@@ -119,7 +119,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       </div>
 
       <div className="max-w-5xl mx-auto w-full border-t border-[#252C28]/10 pt-4 text-xs text-[#252C28]/65 flex flex-wrap justify-between gap-2">
-        <span>SarpaSaathi · A Project by Untamed Chronicles</span>
+        <span>SarpaSaathi · A Project by Untamed Chronicles (Rahul Mishra)</span>
         <span>All emergency first-aid guidance works offline without sign-in.</span>
       </div>
     </div>
@@ -221,8 +221,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="text-[#252C28]/30" aria-hidden="true">·</span>
             <p className="text-xs font-semibold text-[#B69A55]">
               {language === 'hi'
-                ? 'Untamed Chronicles द्वारा एक परियोजना'
-                : 'A Project by Untamed Chronicles'}
+                ? 'Untamed Chronicles द्वारा एक परियोजना (Rahul Mishra)'
+                : 'A Project by Untamed Chronicles (Rahul Mishra)'}
             </p>
           </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#103426] leading-tight [text-wrap:balance]">
