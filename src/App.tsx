@@ -949,7 +949,12 @@ export default function App() {
         {/* Desktop Editorial Footer */}
         <footer className="hidden lg:block bg-[#103426] text-[#F6F3E9] border-t border-white/10">
           <div className="max-w-7xl mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-6">
-            <BrandLogo variant="dark" showTagline taglineText={t.tagline} />
+            <div className="space-y-1.5">
+              <BrandLogo variant="dark" showTagline taglineText={t.tagline} />
+              <p className="text-xs font-medium text-[#B69A55]">
+                A Project by Untamed Chronicles
+              </p>
+            </div>
             <div className="flex flex-wrap items-center gap-5 text-xs text-[#DCE7DA]">
               <button type="button" onClick={() => navigate('safety_centre')} className="hover:text-white cursor-pointer">
                 {t.nav.safety}

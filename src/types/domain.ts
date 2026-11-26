@@ -41,6 +41,19 @@ export type SpeciesCategory =
   | 'sea_snake'
   | 'rare_threatened';
 
+export interface SpeciesIdentificationImages {
+  wholeBody: string;
+  scales: string;
+  eyes: string;
+  tail: string;
+  captions?: {
+    wholeBody: string;
+    scales: string;
+    eyes: string;
+    tail: string;
+  };
+}
+
 export interface SpeciesProfile {
   id: string;
   commonName: string;
@@ -68,6 +81,7 @@ export interface SpeciesProfile {
   similarLookingSpecies: string[];
   referenceSources: string[];
   imageUrl?: string;
+  identificationImages?: SpeciesIdentificationImages;
   verified: boolean;
   dataOrigin: 'verified_scientific' | 'admin_managed';
 }

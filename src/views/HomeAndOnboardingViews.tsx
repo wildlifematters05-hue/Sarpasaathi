@@ -58,7 +58,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
       <div className="max-w-5xl mx-auto w-full my-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
-          <p className="text-xs font-medium tracking-[0.18em] text-[#174B35]">{t.missionLead}</p>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium tracking-[0.18em] text-[#174B35]">{t.missionLead}</p>
+            <p className="text-sm font-semibold tracking-wide text-[#B69A55]">
+              {language === 'hi'
+                ? 'Untamed Chronicles द्वारा एक परियोजना'
+                : 'A Project by Untamed Chronicles'}
+            </p>
+          </div>
           <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#103426] leading-[1.15] [text-wrap:balance]">
             {t.tagline}
           </h1>
@@ -112,7 +119,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       </div>
 
       <div className="max-w-5xl mx-auto w-full border-t border-[#252C28]/10 pt-4 text-xs text-[#252C28]/65 flex flex-wrap justify-between gap-2">
-        <span>Snakes are wildlife sharing our environment.</span>
+        <span>SarpaSaathi · A Project by Untamed Chronicles</span>
         <span>All emergency first-aid guidance works offline without sign-in.</span>
       </div>
     </div>
@@ -209,7 +216,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Hero Overview */}
       <section className="rounded-3xl bg-white border border-[#252C28]/10 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center space-y-4">
-          <p className="text-xs font-medium tracking-[0.14em] text-[#174B35]">{t.missionLead}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-xs font-medium tracking-[0.14em] text-[#174B35]">{t.missionLead}</p>
+            <span className="text-[#252C28]/30" aria-hidden="true">·</span>
+            <p className="text-xs font-semibold text-[#B69A55]">
+              {language === 'hi'
+                ? 'Untamed Chronicles द्वारा एक परियोजना'
+                : 'A Project by Untamed Chronicles'}
+            </p>
+          </div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold text-[#103426] leading-tight [text-wrap:balance]">
             {t.brandName} — {t.tagline}
           </h1>

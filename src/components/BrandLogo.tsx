@@ -7,6 +7,8 @@ export interface BrandLogoProps {
   className?: string;
 }
 
+const SNAKE_EMBLEM_SRC = '/src/assets/images/sarpasaathi_snake_logo_1795693436390.jpg';
+
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'primary',
   showTagline = false,
@@ -16,60 +18,58 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const isDark = variant === 'dark';
   const isMono = variant === 'mono';
 
-  const emblemBg = isMono ? 'currentColor' : isDark ? '#103426' : '#174B35';
-  const ringStroke = isMono ? '#FFFFFF' : '#B69A55';
-  const serpentFill = isMono ? '#FFFFFF' : '#F6F3E9';
-  const headFill = isMono ? 'currentColor' : isDark ? '#174B35' : '#103426';
   const wordmarkColor = isDark ? 'text-[#F6F3E9]' : isMono ? 'text-[#252C28]' : 'text-[#103426]';
-  const taglineColor = isDark ? 'text-[#DCE7DA]' : 'text-[#252C28]/70';
+  const wordmarkAccent = isDark ? 'text-[#DCE7DA]' : isMono ? 'text-[#252C28]' : 'text-[#174B35]';
+  const taglineColor = isDark ? 'text-[#DCE7DA]/85' : 'text-[#252C28]/70';
 
-  const svgMark = (
+  const monoMark = (
     <svg
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
       className={variant === 'compact' ? 'h-9 w-9 shrink-0' : 'h-10 w-10 shrink-0'}
     >
-      <rect width="64" height="64" rx="16" fill={emblemBg} />
-      <circle cx="32" cy="32" r="24.5" stroke={ringStroke} strokeWidth="1.25" strokeOpacity="0.6" />
-      {/* Botanical sal leaf frame */}
+      <circle cx="32" cy="32" r="29" stroke="currentColor" strokeWidth="2.2" />
       <path
-        d="M32 12C39 16.5 43.5 23.5 43.5 31.8C43.5 39.8 38.5 46.2 32 50.5C25.5 46.2 20.5 39.8 20.5 31.8C20.5 23.5 25 16.5 32 12Z"
-        stroke={ringStroke}
-        strokeWidth="1.4"
-        strokeLinejoin="round"
-        fill={isDark ? '#174B35' : isMono ? 'none' : '#103426'}
-        fillOpacity={isMono ? 0 : 0.7}
+        d="M36.5 17.2C39.2 17.2 41.8 18.8 42.5 21.1C43.1 23 41.7 25 39.4 25.5C37.2 26 35.5 25.4 34.4 26.8C32.4 29.2 34.8 32 38.6 34.2C43.2 36.8 45.6 40.6 43.2 44.8C40.8 49 33.8 50.6 26.8 48.8C22.8 47.8 20.6 45.4 21.5 43.4C22.2 41.9 24.4 42.2 27.6 43.2C32.4 44.7 36.8 43.9 37.6 41.6C38.4 39.4 35.5 37.4 31.8 35.2C27.2 32.5 25.2 28.2 27.8 23.8C29.6 20.6 33.1 17.2 36.5 17.2Z"
+        fill="currentColor"
       />
-      {/* Calm cobra-inspired hood silhouette & flowing curve (closed mouth, non-aggressive) */}
       <path
-        d="M32 18.2C27.8 18.2 24.8 22 24.8 26.8C24.8 30.2 26.8 33 29.2 34.2C30.4 34.8 31.2 36 31.2 37.2C31.2 39.2 29 40.8 27.2 42.8C25.8 44.5 26.8 47 29.8 47.5C33 48 36.8 46.5 37 43.8C37.2 40.8 33.8 39.8 33.2 37.2C33 35.8 33.8 34.8 34.8 34.2C37.2 33 39.2 30.2 39.2 26.8C39.2 22 36.2 18.2 32 18.2Z"
-        fill={serpentFill}
-      />
-      {/* Peaceful head & subtle eye dots */}
-      <ellipse cx="32" cy="22.5" rx="3" ry="2.6" fill={headFill} />
-      <circle cx="30.8" cy="22.2" r="0.6" fill={serpentFill} />
-      <circle cx="33.2" cy="22.2" r="0.6" fill={serpentFill} />
-      {/* Subtle spectacle mark */}
-      <path
-        d="M29 28C30 29 31 29 32 28.2C33 29 34 29 35 28"
-        stroke={ringStroke}
-        strokeWidth="1.2"
+        d="M27.5 14C20 19.5 16.5 27.5 17.5 35.5C18.5 42.5 23.5 47.5 30 49.5"
+        stroke="currentColor"
+        strokeWidth="1.6"
         strokeLinecap="round"
       />
     </svg>
   );
 
+  const emblemMark = isMono ? (
+    monoMark
+  ) : (
+    <span
+      className={`relative inline-flex items-center justify-center rounded-full overflow-hidden shrink-0 bg-[#0F3623] border ${
+        isDark ? 'border-[#B69A55]/60' : 'border-[#B69A55]/50'
+      } ${variant === 'compact' ? 'h-9 w-9' : showTagline ? 'h-12 w-12' : 'h-10 w-10'}`}
+    >
+      <img
+        src={SNAKE_EMBLEM_SRC}
+        alt="SarpaSaathi botanical serpent emblem"
+        referrerPolicy="no-referrer"
+        className="h-full w-full object-cover scale-[1.38]"
+      />
+    </span>
+  );
+
   if (variant === 'compact') {
-    return <span className={`inline-flex items-center ${className}`}>{svgMark}</span>;
+    return <span className={`inline-flex items-center ${className}`}>{emblemMark}</span>;
   }
 
   return (
     <span className={`inline-flex items-center gap-3 ${className}`}>
-      {svgMark}
+      {emblemMark}
       <span className="flex flex-col leading-tight">
         <span className={`font-editorial text-xl font-semibold tracking-tight whitespace-nowrap ${wordmarkColor}`}>
-          SarpaSaathi
+          Sarpa<span className={wordmarkAccent}>Saathi</span>
         </span>
         {showTagline && (
           <span className={`text-xs font-normal ${taglineColor}`}>{taglineText}</span>

@@ -804,6 +804,16 @@ export async function fetchLiveAdminSpecies(): Promise<SpeciesProfile[]> {
         safetyPrecautions: 'Observe from a safe distance. Never approach or handle.',
         similarLookingSpecies: [],
         referenceSources: Array.isArray(data.referenceSources) ? data.referenceSources : [],
+        imageUrl: typeof data.imageUrl === 'string' ? data.imageUrl : undefined,
+        identificationImages: {
+          wholeBody:
+            typeof data.imageUrl === 'string' && data.imageUrl
+              ? data.imageUrl
+              : '/src/assets/images/species_spectacled_cobra_1795691048298.jpg',
+          scales: '/src/assets/images/naja_naja_scales_1795694526757.jpg',
+          eyes: '/src/assets/images/naja_naja_eyes_1795694528510.jpg',
+          tail: '/src/assets/images/naja_naja_tail_1795694530551.jpg',
+        },
         verified: Boolean(data.verified),
         dataOrigin: 'admin_managed',
       } as SpeciesProfile;

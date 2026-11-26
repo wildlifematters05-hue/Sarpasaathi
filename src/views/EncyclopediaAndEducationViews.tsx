@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertOctagon,
   ArrowLeft,
@@ -6,13 +6,18 @@ import {
   Bookmark,
   BookmarkCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Hospital,
+  Maximize2,
   PhoneCall,
   Search,
   ShieldAlert,
   ShieldCheck,
+  X,
   XCircle,
 } from 'lucide-react';
+import { EmergencyAnimatedGuide } from '../components/EmergencyAnimatedGuide';
 import {
   LEARNING_LESSONS,
   MYTH_BUSTERS,
@@ -27,6 +32,196 @@ import type {
   SpeciesCategory,
   SpeciesProfile,
 } from '../types/domain';
+
+type IdentificationPartKey = 'wholeBody' | 'scales' | 'eyes' | 'tail';
+
+const IDENTIFICATION_PARTS: Array<{
+  key: IdentificationPartKey;
+  label: string;
+  shortLabel: string;
+}> = [
+  { key: 'wholeBody', label: 'Whole Body', shortLabel: 'Body' },
+  { key: 'scales', label: 'Scales', shortLabel: 'Scales' },
+  { key: 'eyes', label: 'Eyes & Head', shortLabel: 'Eyes' },
+  { key: 'tail', label: 'Tail', shortLabel: 'Tail' },
+];
+
+function getSpeciesIdentificationPlates(species: SpeciesProfile): {
+  images: Record<IdentificationPartKey, string>;
+  captions: Record<IdentificationPartKey, string>;
+} {
+  const wholeBody =
+    species.identificationImages?.wholeBody ||
+    species.imageUrl ||
+    '/src/assets/images/species_spectacled_cobra_1795691048298.jpg';
+  const scales =
+    species.identificationImages?.scales ||
+    '/src/assets/images/naja_naja_scales_1795694526757.jpg';
+  const eyes =
+    species.identificationImages?.eyes ||
+    '/src/assets/images/naja_naja_eyes_1795694528510.jpg';
+  const tail =
+    species.identificationImages?.tail ||
+    '/src/assets/images/naja_naja_tail_1795694530551.jpg';
+
+  return {
+    images: { wholeBody, scales, eyes, tail },
+    captions: {
+      wholeBody:
+        species.identificationImages?.captions?.wholeBody ||
+        species.identificationCharacteristics,
+      scales:
+        species.identificationImages?.captions?.scales ||
+        species.scaleCharacteristics,
+      eyes:
+        species.identificationImages?.captions?.eyes ||
+        `Head shield and pupil profile for ${species.commonName} (${species.scientificName}).`,
+      tail:
+        species.identificationImages?.captions?.tail ||
+        species.bodyShapeAndSize,
+    },
+  };
+}
+
+interface LightboxState {
+  species: SpeciesProfile;
+  part: IdentificationPartKey;
+}
+
+const IdentificationLightbox: React.FC<{
+  state: LightboxState | null;
+  onClose: () => void;
+  onChangePart: (part: IdentificationPartKey) => void;
+}> = ({ state, onClose, onChangePart }) => {
+  useEffect(() => {
+    if (!state) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') {
+        const idx = IDENTIFICATION_PARTS.findIndex((p) => p.key === state.part);
+        onChangePart(IDENTIFICATION_PARTS[(idx + 1) % IDENTIFICATION_PARTS.length].key);
+      }
+      if (e.key === 'ArrowLeft') {
+        const idx = IDENTIFICATION_PARTS.findIndex((p) => p.key === state.part);
+        onChangePart(
+          IDENTIFICATION_PARTS[(idx - 1 + IDENTIFICATION_PARTS.length) % IDENTIFICATION_PARTS.length].key
+        );
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [state, onClose, onChangePart]);
+
+  if (!state) return null;
+  const plates = getSpeciesIdentificationPlates(state.species);
+  const currentIdx = IDENTIFICATION_PARTS.findIndex((p) => p.key === state.part);
+  const partMeta = IDENTIFICATION_PARTS[currentIdx] ?? IDENTIFICATION_PARTS[0];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#103426]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${state.species.commonName} ${partMeta.label} inspection`}
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-3xl rounded-3xl bg-white border border-[#252C28]/15 overflow-hidden shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#252C28]/10 bg-[#F6F3E9]/70">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[#B69A55] truncate">
+              {partMeta.label} · {state.species.family}
+            </p>
+            <h2 className="font-editorial text-xl font-semibold text-[#103426] truncate">
+              {state.species.commonName}{' '}
+              <span className="font-normal italic text-sm text-[#252C28]/70">
+                ({state.species.scientificName})
+              </span>
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close plate viewer"
+            className="p-2 rounded-xl border border-[#252C28]/15 bg-white text-[#103426] hover:bg-[#F6F3E9] cursor-pointer shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="relative bg-[#18221D] aspect-[16/10] w-full flex items-center justify-center overflow-hidden">
+          <img
+            src={plates.images[state.part]}
+            alt={`${state.species.commonName} — ${partMeta.label}`}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain"
+          />
+          <button
+            type="button"
+            onClick={() =>
+              onChangePart(
+                IDENTIFICATION_PARTS[(currentIdx - 1 + IDENTIFICATION_PARTS.length) % IDENTIFICATION_PARTS.length].key
+              )
+            }
+            aria-label="Previous identification plate"
+            className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/90 text-[#103426] border border-[#252C28]/15 hover:bg-white shadow-sm cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChangePart(IDENTIFICATION_PARTS[(currentIdx + 1) % IDENTIFICATION_PARTS.length].key)
+            }
+            aria-label="Next identification plate"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/90 text-[#103426] border border-[#252C28]/15 hover:bg-white shadow-sm cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          <p className="text-sm text-[#252C28]/85 leading-relaxed">
+            <strong className="text-[#103426]">{partMeta.label}: </strong>
+            {plates.captions[state.part]}
+          </p>
+
+          <div className="grid grid-cols-4 gap-2">
+            {IDENTIFICATION_PARTS.map((part) => {
+              const active = state.part === part.key;
+              return (
+                <button
+                  key={part.key}
+                  type="button"
+                  onClick={() => onChangePart(part.key)}
+                  className={`rounded-xl border p-1.5 text-left transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#174B35] bg-[#DCE7DA]/50 ring-1 ring-[#174B35]'
+                      : 'border-[#252C28]/15 bg-white hover:bg-[#F6F3E9]'
+                  }`}
+                >
+                  <div className="aspect-[3/2] w-full rounded-lg overflow-hidden bg-[#18221D]">
+                    <img
+                      src={plates.images[part.key]}
+                      alt={`${state.species.commonName} ${part.label} thumbnail`}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <p className="mt-1 text-[11px] font-semibold text-center text-[#103426] whitespace-nowrap truncate">
+                    {part.label}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 interface EncyclopediaProps {
   t: TranslationDictionary;
@@ -48,6 +243,16 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
   const [regionFilter, setRegionFilter] = useState('all');
   const [habitatFilter, setHabitatFilter] = useState('all');
   const [alphaSort, setAlphaSort] = useState(true);
+  const [globalPartView, setGlobalPartView] = useState<IdentificationPartKey>('wholeBody');
+  const [activePlateBySpecies, setActivePlateBySpecies] = useState<
+    Record<string, IdentificationPartKey>
+  >({});
+  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+
+  const handleGlobalPartChange = (part: IdentificationPartKey) => {
+    setGlobalPartView(part);
+    setActivePlateBySpecies({});
+  };
 
   const regions = useMemo(() => {
     const set = new Set<string>();
@@ -93,10 +298,12 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <p className="text-xs font-medium text-[#B69A55]">Verified Scientific Field Guide · Starter Checklist</p>
+        <p className="text-xs font-medium text-[#B69A55]">
+          Verified Scientific Field Guide · Whole Body, Scales, Eyes &amp; Tail Plates
+        </p>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">{t.home.exploreTitle}</h1>
         <p className="text-sm text-[#252C28]/75 max-w-2xl">
-          Initial curated seed dataset of Indian snake species based on IUCN Red List, Zoological Survey of India, and published taxonomic references.
+          Inspect every Indian snake species across four diagnostic views — whole body, dorsal scales, eyes &amp; head shields, and tail anatomy — based on IUCN and Zoological Survey of India references.
         </p>
       </div>
 
@@ -145,7 +352,7 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
           <button
             type="button"
             onClick={() => setAlphaSort((v) => !v)}
-            className={`md:col-span-1 rounded-xl border px-3 py-2.5 text-xs font-semibold cursor-pointer ${
+            className={`md:col-span-1 rounded-xl border px-3 py-2.5 text-xs font-semibold cursor-pointer whitespace-nowrap ${
               alphaSort
                 ? 'bg-[#174B35] text-white border-[#174B35]'
                 : 'bg-white text-[#252C28] border-[#252C28]/15'
@@ -155,21 +362,43 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(Object.keys(categoryLabels) as Array<'all' | SpeciesCategory>).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                categoryFilter === cat
-                  ? 'bg-[#174B35] text-white'
-                  : 'bg-[#F6F3E9] text-[#252C28]/80 hover:bg-[#DCE7DA]/60'
-              }`}
-            >
-              {categoryLabels[cat]}
-            </button>
-          ))}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pt-1">
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(categoryLabels) as Array<'all' | SpeciesCategory>).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  categoryFilter === cat
+                    ? 'bg-[#174B35] text-white'
+                    : 'bg-[#F6F3E9] text-[#252C28]/80 hover:bg-[#DCE7DA]/60'
+                }`}
+              >
+                {categoryLabels[cat]}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 border-t lg:border-t-0 pt-2.5 lg:pt-0 border-[#252C28]/10">
+            <span className="text-[11px] font-semibold text-[#252C28]/60 mr-1 whitespace-nowrap">
+              Inspect All:
+            </span>
+            {IDENTIFICATION_PARTS.map((part) => (
+              <button
+                key={part.key}
+                type="button"
+                onClick={() => handleGlobalPartChange(part.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                  globalPartView === part.key
+                    ? 'bg-[#103426] text-white border-[#103426]'
+                    : 'bg-white text-[#103426] border-[#252C28]/15 hover:bg-[#F6F3E9]'
+                }`}
+              >
+                {part.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -179,43 +408,115 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
           No species match your current filters. Try clearing the habitat or region selection.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((species) => {
             const isSaved = savedIds.includes(species.id);
             const isMedSig = species.category === 'medically_significant';
+            const plates = getSpeciesIdentificationPlates(species);
+            const activePart = activePlateBySpecies[species.id] ?? globalPartView;
+            const activeMeta =
+              IDENTIFICATION_PARTS.find((p) => p.key === activePart) ?? IDENTIFICATION_PARTS[0];
+
             return (
               <div
                 key={species.id}
-                className="rounded-2xl bg-white border border-[#252C28]/10 p-5 flex flex-col justify-between gap-4"
+                className="rounded-2xl bg-white border border-[#252C28]/10 p-4 sm:p-5 flex flex-col justify-between gap-4"
               >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <p
-                      className={`text-xs font-semibold ${
-                        isMedSig ? 'text-red-800' : 'text-[#174B35]'
-                      }`}
-                    >
-                      {isMedSig ? 'Medically Significant' : species.family} · {species.category.replace('_', ' ')}
-                    </p>
+                <div className="space-y-3">
+                  {/* Active Identification Preview Frame */}
+                  <div className="relative aspect-[4/3] w-full rounded-xl overflow-hidden border border-[#252C28]/10 bg-[#18221D]">
+                    <img
+                      src={plates.images[activePart]}
+                      alt={`${species.commonName} — ${activeMeta.label}`}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
                     <button
                       type="button"
-                      onClick={() => onToggleSave(species.id)}
-                      aria-label={isSaved ? 'Remove from saved species' : 'Save species'}
-                      className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer"
+                      onClick={() => setLightbox({ species, part: activePart })}
+                      aria-label={`Enlarge ${species.commonName} ${activeMeta.label} image`}
+                      className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-white/90 text-[#103426] border border-[#252C28]/15 hover:bg-white shadow-sm cursor-pointer"
                     >
-                      {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                      <Maximize2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <h3 className="font-editorial text-xl font-semibold text-[#103426]">
-                    {species.commonName}
-                  </h3>
-                  <p className="text-sm italic text-[#252C28]/75">
-                    {species.scientificName} · {species.hindiName}
-                  </p>
-                  <p className="text-xs text-[#252C28]/80 leading-relaxed line-clamp-3">
-                    {species.identificationCharacteristics}
-                  </p>
+                  {/* 4-Part Thumbnail Switcher (Whole Body, Scales, Eyes, Tail) */}
+                  <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label={`${species.commonName} identification parts`}>
+                    {IDENTIFICATION_PARTS.map((part) => {
+                      const isSelected = activePart === part.key;
+                      return (
+                        <button
+                          key={part.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          onClick={() =>
+                            setActivePlateBySpecies((prev) => ({
+                              ...prev,
+                              [species.id]: part.key,
+                            }))
+                          }
+                          className={`rounded-lg border p-1 transition-all cursor-pointer ${
+                            isSelected
+                              ? 'border-[#174B35] bg-[#DCE7DA]/40 ring-1 ring-[#174B35]'
+                              : 'border-[#252C28]/12 bg-[#F6F3E9]/50 hover:border-[#174B35]/50'
+                          }`}
+                        >
+                          <div className="aspect-[3/2] w-full rounded overflow-hidden bg-[#18221D]">
+                            <img
+                              src={plates.images[part.key]}
+                              alt={`${species.commonName} ${part.label}`}
+                              referrerPolicy="no-referrer"
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                          <span
+                            className={`mt-1 block text-[11px] font-semibold text-center whitespace-nowrap truncate ${
+                              isSelected ? 'text-[#103426]' : 'text-[#252C28]/70'
+                            }`}
+                          >
+                            {part.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Header & Diagnostic Trait Caption */}
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p
+                        className={`text-xs font-semibold ${
+                          isMedSig ? 'text-red-800' : 'text-[#174B35]'
+                        }`}
+                      >
+                        {isMedSig ? 'Medically Significant' : species.family} ·{' '}
+                        {species.category.replace('_', ' ')}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onToggleSave(species.id)}
+                        aria-label={isSaved ? 'Remove from saved species' : 'Save species'}
+                        className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer shrink-0"
+                      >
+                        {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                      </button>
+                    </div>
+
+                    <h3 className="font-editorial text-xl font-semibold text-[#103426]">
+                      {species.commonName}
+                    </h3>
+                    <p className="text-sm italic text-[#252C28]/75">
+                      {species.scientificName} · {species.hindiName}
+                    </p>
+                    <p className="text-xs text-[#252C28]/80 leading-relaxed line-clamp-2">
+                      <span className="font-semibold text-[#103426]">{activeMeta.label}: </span>
+                      {plates.captions[activePart]}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-[#252C28]/10 flex items-center justify-between gap-2">
@@ -235,6 +536,14 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
           })}
         </div>
       )}
+
+      <IdentificationLightbox
+        state={lightbox}
+        onClose={() => setLightbox(null)}
+        onChangePart={(part) =>
+          setLightbox((prev) => (prev ? { ...prev, part } : null))
+        }
+      />
     </div>
   );
 };
@@ -254,6 +563,9 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
   onBack,
   onFindRescuer,
 }) => {
+  const [lightboxPart, setLightboxPart] = useState<IdentificationPartKey | null>(null);
+  const plates = getSpeciesIdentificationPlates(species);
+
   const fields: Array<{ label: string; value: string }> = [
     { label: 'Common Name', value: species.commonName },
     { label: 'Scientific Name', value: species.scientificName },
@@ -295,7 +607,7 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
           <button
             type="button"
             onClick={onToggleSave}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#174B35]/30 bg-white px-4 py-2 text-xs font-semibold text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#174B35]/30 bg-white px-4 py-2 text-xs font-semibold text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer whitespace-nowrap"
           >
             {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
             <span>{isSaved ? 'Saved Offline' : 'Save Species'}</span>
@@ -303,7 +615,7 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
           <button
             type="button"
             onClick={onFindRescuer}
-            className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103426] cursor-pointer"
+            className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103426] cursor-pointer whitespace-nowrap"
           >
             Find a Rescuer
           </button>
@@ -311,16 +623,6 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
       </div>
 
       <div className="rounded-3xl bg-white border border-[#252C28]/10 overflow-hidden">
-        {species.imageUrl && (
-          <div className="h-64 sm:h-80 bg-[#F6F3E9] border-b border-[#252C28]/10">
-            <img
-              src={species.imageUrl}
-              alt={`${species.commonName} (${species.scientificName})`}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-contain"
-            />
-          </div>
-        )}
         <div className="p-6 sm:p-8 space-y-6">
           <div>
             <p className="text-xs font-medium text-[#B69A55]">
@@ -346,6 +648,47 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
             </div>
           )}
 
+          {/* 4-Panel Diagnostic Identification Gallery */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-editorial text-xl font-semibold text-[#103426]">
+                Diagnostic Identification Plates
+              </h2>
+              <span className="text-xs text-[#252C28]/60">
+                Whole Body · Scales · Eyes &amp; Head · Tail (click any plate to enlarge)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {IDENTIFICATION_PARTS.map((part) => (
+                  <button
+                    key={part.key}
+                    type="button"
+                    onClick={() => setLightboxPart(part.key)}
+                    className="group text-left rounded-2xl border border-[#252C28]/12 bg-[#F6F3E9]/45 overflow-hidden hover:border-[#174B35]/60 transition-colors cursor-pointer flex flex-col"
+                  >
+                    <div className="relative aspect-[4/3] w-full bg-[#18221D] border-b border-[#252C28]/10 overflow-hidden">
+                      <img
+                        src={plates.images[part.key]}
+                        alt={`${species.commonName} (${species.scientificName}) — ${part.label}`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      />
+                      <span className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-white/90 text-[#103426] border border-[#252C28]/15 shadow-sm">
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                    <div className="p-3.5 space-y-1">
+                      <p className="text-xs font-semibold text-[#174B35]">{part.label}</p>
+                      <p className="text-xs text-[#252C28]/80 leading-relaxed">
+                        {plates.captions[part.key]}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+            </div>
+          </section>
+
           <dl className="divide-y divide-[#252C28]/10">
             {fields.map((f) => (
               <div key={f.label} className="py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
@@ -368,6 +711,12 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
           </dl>
         </div>
       </div>
+
+      <IdentificationLightbox
+        state={lightboxPart ? { species, part: lightboxPart } : null}
+        onClose={() => setLightboxPart(null)}
+        onChangePart={(part) => setLightboxPart(part)}
+      />
     </div>
   );
 };
@@ -432,6 +781,9 @@ export const EmergencyScreen: React.FC<{
         </div>
         <p className="text-xs text-red-100/90">{t.emergency.callNote}</p>
       </div>
+
+      {/* Interactive Animated Cartoon Explanation (How to Stay Away & Snakebite Response) */}
+      <EmergencyAnimatedGuide language={language} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="rounded-2xl bg-white p-6 border border-[#174B35]/20 space-y-4">

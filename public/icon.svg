@@ -1,15 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#174B35"/>
-  <circle cx="256" cy="256" r="196" stroke="#B69A55" stroke-width="6" stroke-opacity="0.45"/>
-  <!-- Graceful calm botanical leaf backdrop -->
-  <path d="M256 96C312 132 346 188 346 254C346 318 308 370 256 404C204 370 166 318 166 254C166 188 200 132 256 96Z" fill="#103426" stroke="#B69A55" stroke-width="8" stroke-linejoin="round"/>
-  <path d="M256 112V392" stroke="#B69A55" stroke-width="4" stroke-opacity="0.45" stroke-linecap="round"/>
-  <!-- Calm, non-aggressive Indian cobra-inspired hood & serpentine curve -->
-  <path d="M256 146C222 146 198 176 198 214C198 242 214 264 234 274C244 279 250 288 250 298C250 314 232 326 218 342C206 356 214 376 238 380C264 384 294 372 296 350C298 326 270 318 266 298C264 286 270 278 278 274C298 264 314 242 314 214C314 176 290 146 256 146Z" fill="#F6F3E9"/>
-  <!-- Peaceful head silhouette (closed mouth, gentle eye) -->
-  <path d="M256 158C243 158 234 168 234 180C234 192 243 200 256 200C269 200 278 192 278 180C278 168 269 158 256 158Z" fill="#174B35"/>
-  <circle cx="247" cy="177" r="3.5" fill="#F6F3E9"/>
-  <circle cx="265" cy="177" r="3.5" fill="#F6F3E9"/>
-  <!-- Subtle spectacle-inspired botanical ring -->
-  <path d="M232 224C240 232 248 232 256 226C264 232 272 232 280 224" stroke="#B69A55" stroke-width="5" stroke-linecap="round"/>
+  <!-- Circular conservation seal -->
+  <circle cx="256" cy="256" r="240" fill="#103426"/>
+  <circle cx="256" cy="256" r="212" fill="#174B35" stroke="#B69A55" stroke-width="10" stroke-opacity="0.8"/>
+
+  <!-- Botanical peepal/sal leaf sweep -->
+  <path
+    d="M220 112C160 156 132 220 140 284C148 340 188 380 240 396C228 348 236 300 260 252C281.6 209.6 268 153.6 220 112Z"
+    fill="#DCE7DA"
+    fill-opacity="0.22"
+    stroke="#B69A55"
+    stroke-width="9"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M204 164C193.6 228 201.6 304 236 385.6"
+    stroke="#B69A55"
+    stroke-width="9"
+    stroke-linecap="round"
+    stroke-opacity="0.85"
+  />
+
+  <!-- Graceful, serene S-curved serpent weaving in harmony -->
+  <path
+    d="M292 137.6C313.6 137.6 334.4 150.4 340 168.8C344.8 184 333.6 200 315.2 204C297.6 208 284 203.2 275.2 214.4C259.2 233.6 278.4 256 308.8 273.6C345.6 294.4 364.8 324.8 345.6 358.4C326.4 392 270.4 404.8 214.4 390.4C182.4 382.4 164.8 363.2 172 347.2C177.6 335.2 195.2 337.6 220.8 345.6C259.2 357.6 294.4 351.2 300.8 332.8C307.2 315.2 284 299.2 254.4 281.6C217.6 260 201.6 225.6 222.4 190.4C236.8 164.8 264.8 137.6 292 137.6Z"
+    fill="#F6F3E9"
+  />
+
+  <!-- Peaceful closed-mouth eye detail -->
+  <circle cx="305.6" cy="163.2" r="8.4" fill="#103426"/>
+
+  <!-- Golden coexistence arc at base -->
+  <path
+    d="M140 348C172 393.6 222.4 417.6 280 414.4"
+    stroke="#B69A55"
+    stroke-width="11"
+    stroke-linecap="round"
+    stroke-opacity="0.88"
+  />
 </svg>
