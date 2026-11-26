@@ -1,0 +1,1157 @@
+PROJECT: SARPA SAATHI
+
+Full-Stack Indian Snake Identification, Public Safety, Rescue Connection & Conservation Application
+
+Brand Name: SarpaSaathi
+Tagline: Coexistence Begins with Understanding.
+Brand Mission: Help people understand snakes, respond safely to encounters, connect with verified wildlife rescuers and contribute to snake conservation.
+
+You are an expert full-stack software engineer, UI/UX designer, AI application developer, database architect and wildlife-conservation technology specialist.
+
+Build a complete, responsive, production-oriented Progressive Web Application (PWA) called SarpaSaathi.
+
+This must be a functional application, not just a static landing page, visual mockup or design prototype.
+
+Build the frontend, backend, database integration, AI identification workflow, authentication, educational content, emergency information, rescue directory, administrative tools and PWA capabilities.
+
+Prioritise safety, factual accuracy, animal welfare, accessibility and a simple user experience.
+
+⸻
+
+1. CORE PURPOSE
+
+SarpaSaathi exists to address one major problem in India:
+
+People often fear snakes because they cannot identify them, do not understand their behaviour and do not know how to respond when they encounter one.
+
+The application should help users:
+
+1. Identify a snake using a photograph or camera.
+2. Understand the possible species and its characteristics.
+3. Learn whether the snake may be medically significant or non-venomous.
+4. Receive immediate safety instructions.
+5. Find nearby verified snake rescuers.
+6. Understand what to do in a snakebite emergency.
+7. Explore an educational encyclopedia of Indian snakes.
+8. Learn snake behaviour, anatomy, habitat and ecological importance.
+9. Report sightings responsibly.
+10. Contribute to snake awareness and conservation.
+
+The central philosophy:
+
+Snakes are not our enemies. They are wildlife sharing our environment. Understanding them is the first step towards peaceful coexistence.
+
+Never communicate that every snake is harmless. Never encourage users to approach snakes.
+
+⸻
+
+2. BRAND IDENTITY AND DESIGN SYSTEM
+
+Use the following brand identity consistently.
+
+Brand name: SarpaSaathi
+
+Tagline: Coexistence Begins with Understanding.
+
+Visual direction: The Indian Serpent.
+
+Create a premium, minimal, professional conservation-focused design.
+
+Colour palette
+
+* Forest Green: #174B35
+* Deep Green: #103426
+* Warm Ivory: #F6F3E9
+* Earthy Gold: #B69A55
+* Soft Sage: #DCE7DA
+* Charcoal: #252C28
+* White: #FFFFFF
+
+Logo direction
+
+Create an original vector-style logo featuring:
+
+* A graceful Indian cobra-inspired serpent.
+* A recognisable but elegant hood silhouette.
+* A calm, non-aggressive appearance.
+* A subtle leaf or botanical element.
+* Clean, minimal lines.
+* A sense of coexistence and ecological balance.
+
+Do not use an aggressive striking cobra, open mouth, exaggerated fangs or horror-style imagery.
+
+Include:
+
+* Primary logo with symbol and SarpaSaathi wordmark.
+* Compact icon for mobile screens.
+* Favicon.
+* A monochrome version.
+* A version suitable for dark backgrounds.
+
+Use the tagline below the main wordmark where appropriate.
+
+User interface
+
+The interface should look like a professional wildlife-conservation application.
+
+Design characteristics:
+
+* Modern and clean.
+* Rounded cards.
+* Soft shadows.
+* Generous spacing.
+* Forest-green primary buttons.
+* Warm ivory backgrounds.
+* Elegant typography.
+* Minimal illustrations.
+* Simple navigation.
+* Mobile-first responsive design.
+
+Avoid:
+
+* Horror aesthetics.
+* Excessive animations.
+* Aggressive snake imagery.
+* Overcrowded dashboards.
+* Unnecessary gradients.
+* Excessive pop-ups.
+
+⸻
+
+3. TECHNOLOGY AND ARCHITECTURE
+
+Use technologies that work with Google AI Studio Build mode and can be exported to GitHub and deployed.
+
+Preferred architecture:
+
+Frontend:
+
+* React.
+* TypeScript.
+* Responsive component-based architecture.
+* Modern CSS or Tailwind CSS.
+* Lucide icons where available.
+
+Backend:
+
+* Node.js server-side runtime.
+* Secure server-side API endpoints.
+* Never expose private API keys in frontend code.
+
+Database and authentication:
+
+* Firebase Authentication.
+* Google sign-in.
+* Firebase Firestore.
+* Firebase Storage if available and configured.
+
+AI:
+
+* Gemini API for image-based preliminary snake identification.
+* Keep Gemini API calls on the server.
+* Design the identification service so a validated specialist snake-classification model can be integrated later.
+
+Maps:
+
+* Leaflet.
+* OpenStreetMap tiles.
+* Browser geolocation with explicit permission.
+
+PWA:
+
+* Web app manifest.
+* Service worker.
+* Installable application.
+* Offline access to important safety information.
+* Responsive layouts for Android, iPhone, tablets and desktops.
+
+Use environment variables for secrets.
+
+Create a clear README containing setup, configuration, deployment and maintenance instructions.
+
+Do not assume that an API, database, map provider or external service is configured unless it actually is.
+
+If an external integration requires credentials, create the integration correctly, document the required environment variable and show a clear configuration status.
+
+⸻
+
+4. MAIN APPLICATION NAVIGATION
+
+Create a mobile-friendly bottom navigation bar with five primary sections:
+
+1. Home
+2. Identify
+3. Explore
+4. Rescue
+5. Profile
+
+The emergency snakebite feature must also be prominently accessible from the home screen, without requiring users to search for it.
+
+Create a consistent navigation structure across all screens.
+
+⸻
+
+5. HOME SCREEN
+
+Create a welcoming homepage.
+
+Display:
+
+SarpaSaathi
+
+Coexistence Begins with Understanding.
+
+Supporting text:
+
+“Discover the world of snakes. Stay informed, stay safe and help protect wildlife.”
+
+Include the following prominent cards:
+
+A. Identify a Snake
+“Found a snake? Upload a photograph for a preliminary AI-assisted identification.”
+
+B. Snakebite Emergency
+“Know what to do in an emergency. Get immediate first-aid guidance.”
+
+C. Find a Rescuer
+“Connect with a verified local snake rescuer.”
+
+D. Explore Indian Snakes
+“Discover the snakes that share our environment.”
+
+E. Learn About Snakes
+“Understand snake behaviour, anatomy, habitats and conservation.”
+
+F. Report a Sighting
+“Contribute responsibly to snake awareness and research.”
+
+Include:
+
+* Featured snake of the week.
+* Snake safety tip.
+* Educational facts.
+* Recent conservation updates.
+* Quick access to emergency instructions.
+
+Use verified content only. Do not invent wildlife statistics or scientific facts.
+
+⸻
+
+6. CAMERA SCANNING AND AI SNAKE IDENTIFICATION
+
+This is one of the most important features.
+
+Build a complete identification interface.
+
+A. Camera access
+
+Allow users to:
+
+* Open their mobile camera.
+* Capture a snake photograph.
+* Upload an existing photograph from their gallery.
+* Preview the photograph.
+* Retake the photograph.
+* Submit it for preliminary identification.
+
+Use browser camera APIs where supported.
+
+Ask permission before accessing the camera.
+
+Provide a fallback upload option if camera access is unavailable.
+
+Never automatically activate the camera.
+
+B. Safety message before scanning
+
+Before the user starts, display:
+
+“Observe from a safe distance. Never approach, touch, corner, capture or disturb a snake to obtain a photograph. Your safety comes first.”
+
+Make it clear that users should not attempt to take a photograph if doing so would bring them closer to the snake.
+
+C. AI identification process
+
+Use Gemini’s image understanding capabilities through a secure server-side endpoint.
+
+The AI should examine the submitted image and return structured information.
+
+Request the following fields:
+
+* Possible common name.
+* Scientific name.
+* Family.
+* Genus, if supported by evidence.
+* Possible identification alternatives.
+* Visual features supporting the identification.
+* Confidence category.
+* Whether the image is sufficiently clear.
+* Whether the image may not contain a snake.
+* Whether expert verification is needed.
+
+The AI must never pretend to be certain when the photograph is unclear.
+
+Use these confidence categories:
+
+1. Higher confidence: Visual evidence supports a possible identification, but expert confirmation is still recommended.
+2. Moderate confidence: Several species may match.
+3. Low confidence: Insufficient evidence for a reliable identification.
+4. Unidentifiable: Image quality or subject does not support identification.
+
+Do not invent numerical confidence percentages unless the underlying model provides a properly calibrated score.
+
+D. Identification results page
+
+Display:
+
+* Submitted photograph.
+* Possible snake identification.
+* Scientific name.
+* Common Indian names, where verified.
+* Identification confidence.
+* Key distinguishing features.
+* Venom/medical significance category.
+* Distribution in India.
+* Habitat.
+* Typical behaviour.
+* Important safety information.
+* Similar-looking species.
+* Expert verification warning.
+
+Use a clear status label:
+
+“AI-assisted preliminary identification — not an expert-confirmed identification.”
+
+E. Important safety restriction
+
+If the AI suspects a medically significant snake, display:
+
+“Treat the snake as potentially dangerous. Keep your distance and contact a trained rescuer.”
+
+Never instruct users to catch, handle, restrain, move or kill a snake.
+
+Do not claim that a snake is safe to touch.
+
+F. Failed identification
+
+If the image is unclear or the AI cannot identify the species:
+
+* Clearly state that identification is uncertain.
+* Do not guess a species.
+* Offer the user the option to try another existing photograph.
+* Show the nearest verified rescuer directory.
+* Continue to display general snake safety guidance.
+
+G. AI output validation
+
+Validate all AI responses against a structured schema.
+
+Handle:
+
+* Invalid JSON.
+* API failures.
+* Timeouts.
+* Unsupported image formats.
+* Oversized images.
+* Rate limits.
+* Empty responses.
+* Non-snake photographs.
+
+Never render arbitrary AI-generated HTML.
+
+Sanitise all user-generated and AI-generated text before displaying it.
+
+⸻
+
+7. INDIAN SNAKE ENCYCLOPEDIA
+
+Build an educational database of Indian snake species.
+
+Organise the encyclopedia into:
+
+* Medically significant snakes.
+* Non-venomous snakes.
+* Other venomous species.
+* Sea snakes.
+* Regional species.
+* Rare and threatened species, where verified.
+
+Include well-known Indian species as an initial seed dataset, such as:
+
+* Spectacled Cobra (Naja naja).
+* Monocled Cobra (Naja kaouthia).
+* Common Krait (Bungarus caeruleus).
+* Banded Krait (Bungarus fasciatus).
+* Russell’s Viper (Daboia russelii).
+* Saw-scaled Viper (Echis carinatus).
+* Indian Rock Python (Python molurus).
+* Common Indian Rat Snake (Ptyas mucosa).
+* Checkered Keelback (Fowlea piscator).
+* Common Trinket Snake (Coelognathus helena).
+* Indian Wolf Snake (Lycodon aulicus).
+* Green Vine Snake (Ahaetulla nasuta).
+* Common Kukri Snake (Oligodon arnensis).
+* Brahminy Blind Snake (Indotyphlops braminus).
+* King Cobra (Ophiophagus hannah).
+
+This list is a starting point, not an exhaustive national species checklist.
+
+For every species page, include:
+
+1. Common name.
+2. Scientific name.
+3. Alternative regional names, if verified.
+4. Taxonomic family.
+5. Identification characteristics.
+6. Body shape and approximate adult size.
+7. Scale characteristics where useful.
+8. Colour variation.
+9. Geographic distribution in India.
+10. Habitat.
+11. Activity patterns, where established.
+12. Diet.
+13. Behaviour.
+14. Reproduction.
+15. Ecological role.
+16. Conservation status and source.
+17. Medical significance.
+18. Safety precautions.
+19. Similar-looking species.
+20. Verified reference sources.
+
+Allow users to:
+
+* Search by common name.
+* Search by scientific name.
+* Filter by region.
+* Filter by medically significant category.
+* Filter by habitat.
+* Browse alphabetically.
+* Save favourite species.
+
+Scientific accuracy
+
+Use authoritative sources where possible, such as:
+
+* Zoological Survey of India.
+* IUCN Red List.
+* Government wildlife departments.
+* Peer-reviewed scientific publications.
+* Reputable Indian herpetological organisations.
+* Published taxonomic references.
+
+Do not fabricate species records, distribution maps, conservation status, antivenom information or scientific references.
+
+Where reliable information is unavailable, display “Information not yet verified.”
+
+Include a source/reference field for each species record.
+
+⸻
+
+8. SNAKE SAFETY AND AWARENESS CENTRE
+
+Create a dedicated educational section.
+
+Topics should include:
+
+* What to do when you encounter a snake.
+* What not to do when you encounter a snake.
+* How to keep children and pets safe.
+* How to respond when a snake enters a house.
+* Why snakes enter residential areas.
+* Why snakes should not be killed.
+* Why snakes are important to ecosystems.
+* Understanding snake behaviour.
+* Understanding snake defensive displays.
+* Why snakes may bite.
+* Common myths about snakes.
+* Safe coexistence practices.
+* How to contact trained rescuers.
+
+Make content understandable to ordinary Indian users.
+
+Include illustrations, diagrams and educational cards.
+
+Use English and Hindi as initial languages.
+
+Build the architecture so additional Indian languages can be added later.
+
+⸻
+
+9. SNAKEBITE EMERGENCY MODE
+
+This section is extremely important.
+
+Create a clearly visible emergency button on the homepage and navigation.
+
+When opened, display a simple, highly readable emergency screen.
+
+Headline:
+
+“SUSPECTED SNAKEBITE? ACT IMMEDIATELY.”
+
+Display immediate guidance:
+
+1. Move away from the snake without approaching or attempting to catch it.
+2. Reassure the affected person and keep them as still and calm as possible.
+3. Immobilise the affected limb using a comfortable splint if feasible, without restricting blood circulation.
+4. Remove rings, watches or tight items near the affected area before swelling develops, if this can be done safely.
+5. Arrange immediate transport to a hospital equipped to assess and manage snakebite.
+6. Do not delay medical care while attempting to identify the snake.
+7. Do not wait for symptoms to appear.
+
+Clearly display what NOT to do:
+
+* Do not cut the wound.
+* Do not suck out venom.
+* Do not apply ice.
+* Do not use electric shocks.
+* Do not apply a tight tourniquet.
+* Do not attempt to catch or kill the snake.
+* Do not give alcohol or traditional remedies.
+* Do not delay hospital treatment.
+
+If safe and without delaying transport, a photograph taken from a distance may help medical professionals.
+
+Do not ask users to catch the snake or bring it to the hospital.
+
+Include:
+
+* One-tap emergency calling where a verified number is configured.
+* Nearest hospital search.
+* Navigation to hospitals.
+* Emergency instructions available offline.
+* Hindi and English versions.
+
+Do not invent emergency numbers or hospital capabilities.
+
+Hospital data must be verified, sourced and maintained.
+
+Display a disclaimer:
+
+“These instructions are for immediate first-aid awareness and do not replace professional medical care. Suspected snakebite requires urgent medical assessment.”
+
+Never provide antivenom doses or attempt to diagnose the severity of a snakebite through a chatbot.
+
+⸻
+
+10. SNAKE RESCUER DIRECTORY
+
+Build a location-based directory of trained snake rescuers.
+
+This is a central feature of the application.
+
+User functionality
+
+Allow the user to:
+
+* Share their location voluntarily.
+* Search by city, district, state or PIN code.
+* Find nearby verified rescuers.
+* View a map of available rescuers.
+* View rescuer profiles.
+* Call a rescuer.
+* Open directions.
+* See the rescuer’s service area.
+* Report incorrect or outdated contact details.
+
+Each rescuer profile should contain:
+
+* Name.
+* Profile photograph, if provided.
+* Contact number.
+* City and service area.
+* State.
+* Experience or qualifications, where verified.
+* Verification status.
+* Languages spoken, if known.
+* Availability, if maintained.
+* Organisation, if applicable.
+* Last verification date.
+
+Important database rule
+
+Never invent rescuer names, telephone numbers or locations.
+
+Do not show fictional rescuers as real people.
+
+Create clearly labelled sample records only in a development/demo environment.
+
+In the live public application, display only verified and approved rescuers.
+
+Rescuer verification
+
+Build an application process through which a rescuer can submit:
+
+* Name.
+* Phone number.
+* Location.
+* Experience.
+* Relevant training.
+* Organisation details.
+* Supporting documents, if appropriate.
+
+Submissions must remain pending until an administrator verifies them.
+
+Only verified rescuers should be displayed publicly.
+
+Provide an administrative option to suspend, edit, approve or remove listings.
+
+Public safety
+
+Ordinary users must never receive instructions for handling, catching or transporting snakes.
+
+The rescue directory should direct them to trained professionals.
+
+⸻
+
+11. PROFESSIONAL RESCUER PORTAL
+
+Create a separate portal for verified rescuers.
+
+Access should require authentication and administrator approval.
+
+Features:
+
+* Rescuer profile management.
+* Service-area management.
+* Availability management.
+* Incoming rescue requests, if the system is configured for this.
+* Request status updates.
+* Rescue case records.
+* Basic incident reporting.
+* Equipment checklist.
+* Educational professional resources.
+
+Any technical rescue SOP must be restricted to verified trained users and must be sourced from expert-approved material.
+
+Do not create amateur snake-catching tutorials.
+
+Do not generate operational handling instructions through AI.
+
+⸻
+
+12. CITIZEN SIGHTING AND CONSERVATION REPORTING
+
+Allow users to submit a wildlife sighting.
+
+Form fields:
+
+* Photograph, optional.
+* Possible species, optional.
+* Date and time.
+* Location.
+* Habitat type.
+* Short observation.
+* Optional notes.
+
+Allow users to select whether their location may be shared with conservation administrators.
+
+Privacy and conservation protection
+
+* Never publicly display a user’s exact residential location.
+* Never publicly reveal precise locations of sensitive or threatened species.
+* Use approximate geographic areas in public displays.
+* Obtain consent before storing or sharing location data.
+* Allow deletion requests.
+* Moderate submissions before publishing.
+* Do not allow users to upload images of themselves handling snakes as promotional content.
+
+Create an admin moderation queue.
+
+Use this information for responsible citizen-science participation, not unsupported population estimates.
+
+⸻
+
+13. SNAKE LEARNING ACADEMY
+
+Create an educational learning section.
+
+Topics:
+
+* Snake anatomy.
+* Scales and shedding.
+* Forked tongue and sensory systems.
+* Jacobson’s organ.
+* Venom and venom delivery systems.
+* Snake reproduction.
+* Eggs and live-bearing species.
+* Behaviour and communication.
+* Habitat and ecological roles.
+* Indian snake diversity.
+* Snake conservation.
+* Snakebite prevention.
+
+Add:
+
+* Beginner lessons.
+* Intermediate lessons.
+* Short quizzes.
+* True-or-false myth busters.
+* Progress tracking.
+* Certificates only if a real assessment and issuance process is implemented.
+
+Keep all scientific explanations fact-checked.
+
+⸻
+
+14. SNAKE MYTH BUSTER
+
+Create a dedicated myth-versus-fact section.
+
+Examples of topics:
+
+* Do snakes chase humans?
+* Can snakes drink milk?
+* Are all snakes dangerous?
+* Can a snake identify a person by revenge?
+* Do snakes hypnotise their prey?
+* Are all cobras aggressive?
+* Can snakes hear airborne sound like humans?
+* Does every snake bite inject venom?
+
+Each answer should explain the science in simple language.
+
+Never present cultural beliefs as scientific facts.
+
+Cite trustworthy sources where possible.
+
+⸻
+
+15. LOCATION AND MAP SYSTEM
+
+Use Leaflet and OpenStreetMap.
+
+Features:
+
+* User-authorised location.
+* Nearby verified rescuers.
+* Nearby hospitals.
+* Search by city and district.
+* Map markers.
+* Directions through an external maps application.
+* Location search fallback when geolocation is unavailable.
+
+Never request precise location without explaining why it is needed.
+
+Do not expose sensitive sighting coordinates to the public.
+
+Do not invent distances or route times.
+
+⸻
+
+16. USER AUTHENTICATION AND PROFILE
+
+Allow users to sign in through Google using Firebase Authentication.
+
+Include:
+
+* User profile.
+* Name.
+* Email.
+* Preferred language.
+* Saved species.
+* Learning progress.
+* Submitted sightings.
+* Identification history.
+* Account settings.
+* Privacy settings.
+* Account deletion request.
+
+Allow basic educational and safety content to be accessible without requiring login.
+
+Do not force users to create accounts before accessing snakebite emergency instructions.
+
+⸻
+
+17. ADMINISTRATOR DASHBOARD
+
+Create a secure admin-only dashboard.
+
+Admin features:
+
+* Manage snake species database.
+* Add and edit species.
+* Manage reference sources.
+* Approve or reject rescuers.
+* Update rescuer contact details.
+* Review verification documents.
+* Manage hospitals.
+* Review citizen sightings.
+* Moderate educational content.
+* Manage reported errors.
+* View basic application analytics.
+* Suspend inappropriate user accounts.
+* Review AI identification feedback.
+
+Use role-based permissions.
+
+Only authorised administrators should be able to change verified wildlife, rescuer and hospital records.
+
+Do not rely only on frontend role checks. Enforce permissions in the backend and Firestore security rules.
+
+Do not create a publicly accessible default admin password.
+
+Provide secure initial administrator setup instructions.
+
+⸻
+
+18. FIREBASE DATABASE STRUCTURE
+
+Design Firestore collections with appropriate indexes and security rules.
+
+Suggested collections:
+
+users
+species
+rescuers
+rescuerApplications
+hospitals
+sightings
+identificationHistory
+learningModules
+quizzes
+educationalArticles
+mythBusters
+emergencyResources
+adminUsers
+feedback
+appConfiguration
+
+Each collection should have a clear data schema.
+
+Use timestamps and audit fields where appropriate.
+
+Implement:
+
+* Authentication-based access control.
+* Role-based permissions.
+* Data validation.
+* Appropriate read/write restrictions.
+* Protection of private contact information.
+* Protection of user location information.
+* Secure file upload rules.
+* Rate limiting for costly AI operations.
+
+Do not expose private API credentials or administrator data to ordinary users.
+
+⸻
+
+19. OFFLINE FUNCTIONALITY
+
+Make SarpaSaathi installable as a PWA.
+
+Implement:
+
+* Web manifest.
+* Service worker.
+* App icons.
+* Appropriate theme colours.
+* Offline homepage.
+* Cached emergency first-aid information.
+* Cached selected educational content.
+* Offline access to previously saved species information.
+* Clear offline/online status.
+
+AI identification, live maps and real-time rescuer searches should clearly show when an internet connection is required.
+
+Do not falsely show that an offline AI scan has been performed.
+
+⸻
+
+20. LANGUAGE SUPPORT
+
+Build English and Hindi as initial languages.
+
+Include a language switcher.
+
+All primary navigation, safety instructions, emergency information and essential user flows must be translated.
+
+Do not translate scientific species names.
+
+Use clear, simple Hindi rather than overly technical language.
+
+Structure translations so additional Indian languages can be added later.
+
+⸻
+
+21. AI SAFETY AND RESPONSE RULES
+
+All AI-powered features must follow these rules:
+
+1. AI identification is preliminary.
+2. AI must communicate uncertainty.
+3. AI must not fabricate species names.
+4. AI must not invent rescuer contacts.
+5. AI must not invent hospital information.
+6. AI must not provide amateur snake-handling instructions.
+7. AI must not recommend killing or injuring snakes.
+8. AI must not delay emergency medical treatment.
+9. AI must not give antivenom doses.
+10. AI must distinguish verified database information from AI-generated suggestions.
+
+When the AI does not know something, it must say so.
+
+Use a controlled response schema and validate the output.
+
+Include a feedback option:
+
+“Was this identification helpful?”
+
+Allow users to report incorrect results.
+
+Do not automatically treat user feedback as proof of a species identification.
+
+⸻
+
+22. DATA SOURCES AND CONTENT MANAGEMENT
+
+The application must distinguish between:
+
+* Verified scientific content.
+* Expert-reviewed educational content.
+* User-submitted observations.
+* AI-generated preliminary suggestions.
+* Demonstration data.
+
+Clearly label each category.
+
+Do not scrape copyrighted material or use unlicensed photographs.
+
+Use properly licensed images, public-domain images or original illustrations.
+
+Maintain source URLs and attribution for educational content and images.
+
+Do not invent citations.
+
+Create a content-management workflow so an administrator can update information as taxonomy and scientific knowledge change.
+
+⸻
+
+23. PERFORMANCE AND SECURITY
+
+The application must:
+
+* Work on mobile browsers.
+* Support Android and iOS browsers.
+* Have responsive layouts.
+* Compress uploaded photographs where appropriate.
+* Validate file types and sizes.
+* Protect API keys.
+* Protect user data.
+* Validate server-side requests.
+* Handle errors gracefully.
+* Include loading states.
+* Include empty states.
+* Include useful error messages.
+* Avoid unnecessary external dependencies.
+* Avoid exposing sensitive records.
+* Include database security rules.
+
+Do not store photographs indefinitely without a defined retention policy and user-facing explanation.
+
+Use secure defaults.
+
+⸻
+
+24. REQUIRED APPLICATION SCREENS
+
+Build and connect the following screens:
+
+1. Welcome / onboarding.
+2. Home dashboard.
+3. Camera scanner.
+4. Image upload.
+5. AI identification loading screen.
+6. Identification results.
+7. Identification alternatives and uncertainty.
+8. Snake encyclopedia.
+9. Individual species profile.
+10. Snake safety centre.
+11. Snakebite emergency mode.
+12. Nearby rescuer search.
+13. Rescuer profile.
+14. Hospital search.
+15. Map screen.
+16. Citizen sighting form.
+17. Learning academy.
+18. Individual learning lesson.
+19. Quiz screen.
+20. Myth buster.
+21. User profile.
+22. Saved species.
+23. Identification history.
+24. Rescuer application.
+25. Rescuer portal.
+26. Administrator dashboard.
+27. Admin species management.
+28. Admin rescuer verification.
+29. Admin hospital management.
+30. Admin sighting moderation.
+31. Settings and language selection.
+32. Privacy and about pages.
+
+All navigation and buttons must have working actions.
+
+Do not create decorative buttons that do nothing.
+
+⸻
+
+25. DEVELOPMENT AND TESTING REQUIREMENTS
+
+Build in stages, but continue towards a complete integrated application.
+
+Stage 1:
+
+* Branding.
+* Application structure.
+* Responsive frontend.
+* Navigation.
+* Homepage.
+* Main screens.
+
+Stage 2:
+
+* Firebase authentication.
+* Firestore database.
+* User profiles.
+* Species database.
+
+Stage 3:
+
+* Camera and image upload.
+* Gemini image analysis endpoint.
+* Structured AI response.
+* Identification results.
+* Failure handling.
+
+Stage 4:
+
+* Rescuer directory.
+* Rescuer verification.
+* Maps and geolocation.
+* Hospital directory.
+
+Stage 5:
+
+* Emergency mode.
+* Safety centre.
+* Education academy.
+* Myth buster.
+
+Stage 6:
+
+* Citizen sightings.
+* Rescuer portal.
+* Administrator dashboard.
+
+Stage 7:
+
+* PWA installation.
+* Offline safety resources.
+* Hindi and English support.
+* Security review.
+* Responsive testing.
+
+Do not stop after creating the homepage.
+
+Do not replace requested features with non-functional placeholders.
+
+Where a real external service requires configuration, implement its integration and clearly identify what configuration is missing.
+
+Testing checklist
+
+Verify:
+
+* Homepage navigation works.
+* Camera permission is handled correctly.
+* Gallery upload works.
+* Image validation works.
+* Gemini requests are sent through the server.
+* Invalid AI output is handled.
+* Uncertain identification is communicated.
+* Emergency information is available without login.
+* Location permission is optional.
+* Maps do not invent data.
+* Only verified rescuers appear in public search.
+* Admin-only features are protected.
+* User data is not publicly accessible.
+* Offline emergency information works.
+* PWA manifest and icons work.
+* Mobile and desktop layouts work.
+
+Create useful sample records for development, clearly marked as DEMO DATA.
+
+Never mix demo rescuers, demo hospitals or fictional contacts with live verified records.
+
+⸻
+
+26. DEPLOYMENT AND DOCUMENTATION
+
+Prepare the project for GitHub synchronisation and Vercel deployment.
+
+Requirements:
+
+* Clean project structure.
+* Correct package configuration.
+* Production build script.
+* Environment variable documentation.
+* Firebase configuration instructions.
+* Gemini API key instructions.
+* Firestore setup instructions.
+* Firestore security rules.
+* Firebase authorised-domain setup instructions.
+* PWA setup instructions.
+* Vercel deployment instructions.
+* GitHub synchronisation instructions.
+* Troubleshooting guide.
+
+Do not assume that AI Studio’s server runtime is automatically compatible with Vercel.
+
+Use a deployment-compatible backend architecture. If AI Studio generates a Cloud Run-specific server, adapt it to Vercel-compatible serverless functions or clearly document the required changes.
+
+Never put Gemini API keys or Firebase Admin credentials in frontend code or commit secrets to GitHub.
+
+Use environment variables and provide an example environment file containing variable names only, without real credentials.
+
+The application must be deployable through a public HTTPS URL.
+
+⸻
+
+27. FINAL PRODUCT EXPERIENCE
+
+The final application should feel like a professional Indian wildlife-tech platform.
+
+A person who finds a snake in their house should immediately understand:
+
+* How to stay safe.
+* How to avoid disturbing the snake.
+* How to obtain a preliminary identification.
+* How to contact a trained rescuer.
+* What to do if someone has been bitten.
+
+A student should be able to learn about Indian snakes.
+
+A wildlife enthusiast should be able to explore species and their behaviour.
+
+A trained rescuer should be able to maintain a verified profile.
+
+An administrator should be able to maintain the accuracy and safety of the platform.
+
+The application should bring together three goals:
+
+UNDERSTAND. PROTECT. COEXIST.
+
+Build SarpaSaathi with care, scientific responsibility and a strong conservation-first identity.
+
+Start by generating the complete project architecture and functional application. Then implement the features in the stages described above. Do not claim a feature is complete until it actually works.
+
+At the end, provide:
+
+1. A summary of implemented features.
+2. A list of integrations requiring credentials.
+3. A list of remaining configuration tasks.
+4. Instructions to run the application.
+5. Instructions to synchronise with GitHub.
+6. Instructions to deploy on Vercel.
+7. A list of limitations requiring expert validation before public launch.

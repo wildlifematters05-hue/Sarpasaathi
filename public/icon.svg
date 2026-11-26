@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#174B35"/>
+  <circle cx="256" cy="256" r="196" stroke="#B69A55" stroke-width="6" stroke-opacity="0.45"/>
+  <!-- Graceful calm botanical leaf backdrop -->
+  <path d="M256 96C312 132 346 188 346 254C346 318 308 370 256 404C204 370 166 318 166 254C166 188 200 132 256 96Z" fill="#103426" stroke="#B69A55" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M256 112V392" stroke="#B69A55" stroke-width="4" stroke-opacity="0.45" stroke-linecap="round"/>
+  <!-- Calm, non-aggressive Indian cobra-inspired hood & serpentine curve -->
+  <path d="M256 146C222 146 198 176 198 214C198 242 214 264 234 274C244 279 250 288 250 298C250 314 232 326 218 342C206 356 214 376 238 380C264 384 294 372 296 350C298 326 270 318 266 298C264 286 270 278 278 274C298 264 314 242 314 214C314 176 290 146 256 146Z" fill="#F6F3E9"/>
+  <!-- Peaceful head silhouette (closed mouth, gentle eye) -->
+  <path d="M256 158C243 158 234 168 234 180C234 192 243 200 256 200C269 200 278 192 278 180C278 168 269 158 256 158Z" fill="#174B35"/>
+  <circle cx="247" cy="177" r="3.5" fill="#F6F3E9"/>
+  <circle cx="265" cy="177" r="3.5" fill="#F6F3E9"/>
+  <!-- Subtle spectacle-inspired botanical ring -->
+  <path d="M232 224C240 232 248 232 256 226C264 232 272 232 280 224" stroke="#B69A55" stroke-width="5" stroke-linecap="round"/>
+</svg>

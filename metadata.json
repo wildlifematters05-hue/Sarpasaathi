@@ -1,0 +1,6 @@
+{
+  "name": "SarpaSaathi",
+  "description": "Coexistence Begins with Understanding. Full-stack Indian snake identification, public safety, verified rescuer directory, and wildlife conservation PWA.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

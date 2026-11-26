@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user preferences, saved species, and learning progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "savedSpeciesIds": { "type": "array", "maxLength": 100 },
+        "completedLessonIds": { "type": "array", "maxLength": 50 },
+        "quizScores": { "type": "object" },
+        "certificateIssuedAt": { "type": "string", "maxLength": 64 },
+        "shareLocationConsent": { "type": "boolean" },
+        "accountDeletionRequested": { "type": "boolean" },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "SpeciesRecord": {
+      "title": "SpeciesRecord",
+      "description": "Verified Indian snake species profile for the encyclopedia.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commonName": { "type": "string", "maxLength": 120 },
+        "scientificName": { "type": "string", "maxLength": 120 },
+        "hindiName": { "type": "string", "maxLength": 120 },
+        "family": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["medically_significant", "non_venomous", "other_venomous", "sea_snake", "rare_threatened"] },
+        "medicalSignificance": { "type": "string", "maxLength": 160 },
+        "conservationStatus": { "type": "string", "maxLength": 160 },
+        "distribution": { "type": "string", "maxLength": 400 },
+        "regions": { "type": "array", "maxLength": 15 },
+        "habitats": { "type": "array", "maxLength": 15 },
+        "verified": { "type": "boolean" },
+        "referenceSources": { "type": "array", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "commonName", "scientificName", "family", "category", "verified", "createdAt", "updatedAt"]
+    },
+    "RescuerListing": {
+      "title": "RescuerListing",
+      "description": "Verified wildlife rescuer directory listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "city": { "type": "string", "maxLength": 100 },
+        "district": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 100 },
+        "pinCode": { "type": "string", "maxLength": 12 },
+        "serviceArea": { "type": "string", "maxLength": 200 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "organisation": { "type": "string", "maxLength": 160 },
+        "experienceYears": { "type": "number" },
+        "languages": { "type": "array", "maxLength": 12 },
+        "availability": { "type": "string", "enum": ["available", "busy", "offline"] },
+        "verificationStatus": { "type": "string", "enum": ["verified", "suspended", "pending"] },
+        "lastVerifiedDate": { "type": "string", "maxLength": 40 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "city", "state", "verificationStatus", "isDemo", "createdAt", "updatedAt"]
+    },
+    "RescuerApplication": {
+      "title": "RescuerApplication",
+      "description": "Pending rescuer verification application awaiting admin review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "city": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 100 },
+        "serviceArea": { "type": "string", "maxLength": 200 },
+        "experience": { "type": "string", "maxLength": 1000 },
+        "training": { "type": "string", "maxLength": 600 },
+        "organisation": { "type": "string", "maxLength": 160 },
+        "documentReference": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "phone", "city", "state", "experience", "status", "createdAt", "updatedAt"]
+    },
+    "HospitalRecord": {
+      "title": "HospitalRecord",
+      "description": "Verified hospital and medical facility record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 180 },
+        "city": { "type": "string", "maxLength": 100 },
+        "district": { "type": "string", "maxLength": 100 },
+        "state": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "source": { "type": "string", "maxLength": 200 },
+        "verificationStatus": { "type": "string", "enum": ["verified", "pending"] },
+        "lastVerifiedDate": { "type": "string", "maxLength": 40 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "city", "state", "source", "verificationStatus", "isDemo", "createdAt", "updatedAt"]
+    },
+    "CitizenSighting": {
+      "title": "CitizenSighting",
+      "description": "Moderated wildlife sighting record with approximate public area only.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "possibleSpecies": { "type": "string", "maxLength": 120 },
+        "observedAt": { "type": "string", "maxLength": 64 },
+        "approximateArea": { "type": "string", "maxLength": 160 },
+        "state": { "type": "string", "maxLength": 100 },
+        "habitatType": { "type": "string", "maxLength": 100 },
+        "observation": { "type": "string", "maxLength": 800 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "shareLocationWithAdmins": { "type": "boolean" },
+        "moderationStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "deletionRequested": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "observedAt", "approximateArea", "habitatType", "observation", "shareLocationWithAdmins", "moderationStatus", "createdAt", "updatedAt"]
+    },
+    "SightingPrivateLocation": {
+      "title": "SightingPrivateLocation",
+      "description": "Admin-only private location details when consented by the submitter.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exactLocationNote": { "type": "string", "maxLength": 300 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "exactLocationNote", "createdAt"]
+    },
+    "IdentificationHistoryEntry": {
+      "title": "IdentificationHistoryEntry",
+      "description": "User's preliminary AI snake identification history record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "possibleCommonName": { "type": "string", "maxLength": 140 },
+        "scientificName": { "type": "string", "maxLength": 140 },
+        "confidenceCategory": { "type": "string", "enum": ["Higher confidence", "Moderate confidence", "Low confidence", "Unidentifiable"] },
+        "medicalSignificance": { "type": "string", "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "possibleCommonName", "confidenceCategory", "createdAt"]
+    },
+    "FeedbackEntry": {
+      "title": "FeedbackEntry",
+      "description": "User feedback on AI preliminary identifications or outdated rescuer/hospital contacts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["ai_identification", "rescuer_report", "hospital_report", "general"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "helpful": { "type": "boolean" },
+        "comment": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "comment", "status", "createdAt", "updatedAt"]
+    },
+    "RescueCase": {
+      "title": "RescueCase",
+      "description": "Rescuer portal case record maintained by verified rescuers.",
+      "type": "object",
+      "properties": {
+        "rescuerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "area": { "type": "string", "maxLength": 160 },
+        "speciesObserved": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["dispatched", "rescued_relocated", "unlocated", "closed"] },
+        "incidentNotes": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["rescuerId", "area", "status", "createdAt", "updatedAt"]
+    },
+    "RescueRequest": {
+      "title": "RescueRequest",
+      "description": "Citizen rescue request routed to verified rescuers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rescuerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "city": { "type": "string", "maxLength": 100 },
+        "situationSummary": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "accepted", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rescuerId", "city", "situationSummary", "status", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["admin", "moderator"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "ContentDocument": {
+      "title": "ContentDocument",
+      "description": "Admin-managed educational modules, quizzes, articles, myths, emergency resources, and app config.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "published", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences accessible only by owner and admins."
+    },
+    "/species/{speciesId}": {
+      "schema": { "$ref": "#/entities/SpeciesRecord" },
+      "description": "Verified Indian snake encyclopedia entries."
+    },
+    "/rescuers/{rescuerId}": {
+      "schema": { "$ref": "#/entities/RescuerListing" },
+      "description": "Verified snake rescuers directory."
+    },
+    "/rescuerApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/RescuerApplication" },
+      "description": "Rescuer onboarding and verification applications."
+    },
+    "/hospitals/{hospitalId}": {
+      "schema": { "$ref": "#/entities/HospitalRecord" },
+      "description": "Verified hospital directory."
+    },
+    "/sightings/{sightingId}": {
+      "schema": { "$ref": "#/entities/CitizenSighting" },
+      "description": "Citizen sightings with approximate geographic area only."
+    },
+    "/sightings/{sightingId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/SightingPrivateLocation" },
+      "description": "Admin-only private location details for consented sightings."
+    },
+    "/identificationHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/IdentificationHistoryEntry" },
+      "description": "Owner-scoped preliminary AI identification history."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackEntry" },
+      "description": "AI identification feedback and outdated contact reports."
+    },
+    "/rescueCases/{caseId}": {
+      "schema": { "$ref": "#/entities/RescueCase" },
+      "description": "Professional rescuer case log."
+    },
+    "/rescueRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/RescueRequest" },
+      "description": "Citizen rescue coordination requests."
+    },
+    "/learningModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/ContentDocument" },
+      "description": "Admin-managed learning modules."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/ContentDocument" },
+      "description": "Admin-managed quizzes."
+    },
+    "/educationalArticles/{articleId}": {
+      "schema": { "$ref": "#/entities/ContentDocument" },
+      "description": "Admin-managed conservation updates and safety articles."
+    },
+    "/mythBusters/{mythId}": {
+      "schema": { "$ref": "#/entities/ContentDocument" },
+      "description": "Admin-managed myth vs fact entries."
+    },
+    "/emergencyResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/ContentDocument" },
+      "description": "Admin-managed verified emergency resources."
+    },
+    "/appConfiguration/{configId}": {
+      "schema": { "$ref": "#/entities/ContentDocument" },
+      "description": "Application configuration managed by admins."
+    },
+    "/adminUsers/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized administrator accounts."
+    }
+  }
+}
