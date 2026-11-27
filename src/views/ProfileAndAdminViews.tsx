@@ -12,6 +12,8 @@ import {
   User,
 } from 'lucide-react';
 import { FIREBASE_CONFIG_STATUS } from '../firebase';
+import { ContactUsSection } from '../components/SocialLinks';
+import { getLocalizedSpecies } from '../data/speciesTranslationsHi';
 import type { TranslationDictionary } from '../i18n/translations';
 import type {
   FeedbackRecord,
@@ -145,6 +147,21 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
   });
   const [adminStatusMsg, setAdminStatusMsg] = useState<string | null>(null);
 
+  const translateStatus = (status: string) => t.profile.statusWordMap[status] || status;
+
+  const translateFeedbackType = (type: string) => {
+    if (type === 'ai_identification') {
+      return language === 'hi' ? 'AI पहचान रिपोर्ट' : 'AI Identification';
+    }
+    if (type === 'rescuer_report') {
+      return language === 'hi' ? 'रेस्क्यूअर रिपोर्ट' : 'Rescuer Report';
+    }
+    if (type === 'hospital_report') {
+      return language === 'hi' ? 'अस्पताल रिपोर्ट' : 'Hospital Report';
+    }
+    return type;
+  };
+
   // Screen 22: Saved Species
   if (view === 'saved_species') {
     const saved = speciesCatalog.filter((s) => savedSpeciesIds.includes(s.id));
@@ -156,47 +173,50 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Profile</span>
+          <span>{t.profile.backToProfile}</span>
         </button>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-          Saved Species (Available Offline)
+          {t.profile.savedSpeciesTitle}
         </h1>
         {saved.length === 0 ? (
           <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center space-y-3">
             <BookmarkCheck className="h-8 w-8 text-[#174B35] mx-auto" />
-            <p className="text-sm text-[#252C28]/75">You haven’t saved any snake species yet.</p>
+            <p className="text-sm text-[#252C28]/75">{t.profile.noSavedSpecies}</p>
             <button
               type="button"
               onClick={() => onNavigate('encyclopedia')}
               className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              Browse Encyclopedia
+              {t.profile.browseEncyclopedia}
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {saved.map((sp) => (
-              <div key={sp.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 flex justify-between gap-4">
-                <div>
-                  <h3 className="font-editorial text-lg font-semibold text-[#103426]">{sp.commonName}</h3>
-                  <p className="text-xs italic text-[#252C28]/75">{sp.scientificName}</p>
+            {saved.map((sp) => {
+              const displaySp = getLocalizedSpecies(sp, language);
+              return (
+                <div key={sp.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 flex justify-between gap-4">
+                  <div>
+                    <h3 className="font-editorial text-lg font-semibold text-[#103426]">{displaySp.commonName}</h3>
+                    <p className="text-xs italic text-[#252C28]/75">{sp.scientificName}</p>
+                    <button
+                      type="button"
+                      onClick={() => onOpenSpecies(sp)}
+                      className="mt-2 text-xs font-semibold text-[#174B35] hover:underline cursor-pointer"
+                    >
+                      {t.profile.openOfflineProfile}
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => onOpenSpecies(sp)}
-                    className="mt-2 text-xs font-semibold text-[#174B35] hover:underline cursor-pointer"
+                    onClick={() => onToggleSaveSpecies(sp.id)}
+                    className="text-xs text-red-700 hover:underline self-start cursor-pointer"
                   >
-                    Open Offline Profile
+                    {t.profile.removeBtn}
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onToggleSaveSpecies(sp.id)}
-                  className="text-xs text-red-700 hover:underline self-start cursor-pointer"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -213,37 +233,52 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Profile</span>
+          <span>{t.profile.backToProfile}</span>
         </button>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-          Preliminary Identification History
+          {t.profile.idHistoryTitle}
         </h1>
         {!isSignedIn ? (
           <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center space-y-3">
-            <p className="text-sm text-[#252C28]/80">Sign in with Google to view your saved identification history.</p>
+            <p className="text-sm text-[#252C28]/80">{t.profile.signInHistoryNote}</p>
             <button type="button" onClick={onSignIn} className="rounded-xl bg-[#174B35] px-5 py-2.5 text-sm text-white cursor-pointer">
               {t.common.signInGoogle}
             </button>
           </div>
         ) : identificationHistory.length === 0 ? (
           <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center text-sm text-[#252C28]/70">
-            No saved preliminary identifications yet.
+            {t.profile.noHistoryYet}
           </div>
         ) : (
           <div className="space-y-3">
-            {identificationHistory.map((item) => (
-              <div key={item.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 space-y-1">
-                <div className="flex flex-wrap justify-between gap-2 text-xs text-[#252C28]/65">
-                  <span>AI Preliminary Record · {item.confidenceCategory}</span>
-                  <span>{item.createdAtLabel}</span>
+            {identificationHistory.map((item) => {
+              const localizedConfidence =
+                t.identify.confidenceLabels[
+                  item.confidenceCategory as keyof typeof t.identify.confidenceLabels
+                ] || item.confidenceCategory;
+              const localizedMedical =
+                t.identify.medicalLabels[
+                  item.medicalSignificance as keyof typeof t.identify.medicalLabels
+                ] || item.medicalSignificance;
+              return (
+                <div key={item.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 space-y-1">
+                  <div className="flex flex-wrap justify-between gap-2 text-xs text-[#252C28]/65">
+                    <span>
+                      {t.profile.aiPreliminaryRecord} · {localizedConfidence}
+                    </span>
+                    <span>{item.createdAtLabel}</span>
+                  </div>
+                  <h3 className="font-editorial text-lg font-semibold text-[#103426]">
+                    {item.possibleCommonName}{' '}
+                    <span className="italic font-normal text-sm">({item.scientificName})</span>
+                  </h3>
+                  <p className="text-xs text-[#252C28]/80">
+                    {localizedMedical}
+                    {item.notes ? ` · ${item.notes}` : ''}
+                  </p>
                 </div>
-                <h3 className="font-editorial text-lg font-semibold text-[#103426]">
-                  {item.possibleCommonName}{' '}
-                  <span className="italic font-normal text-sm">({item.scientificName})</span>
-                </h3>
-                <p className="text-xs text-[#252C28]/80">{item.medicalSignificance} · {item.notes}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -260,18 +295,16 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Profile</span>
+          <span>{t.profile.backToProfile}</span>
         </button>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-          Settings &amp; Language
+          {t.profile.settingsTitle}
         </h1>
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="font-semibold text-[#103426]">Interface Language</p>
-              <p className="text-xs text-[#252C28]/70">
-                English and Hindi are currently supported; scientific binomial names remain unchanged.
-              </p>
+              <p className="font-semibold text-[#103426]">{t.profile.interfaceLangTitle}</p>
+              <p className="text-xs text-[#252C28]/70">{t.profile.interfaceLangDesc}</p>
             </div>
             <div className="flex gap-2">
               <button
@@ -297,10 +330,8 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
 
           <div className="border-t border-[#252C28]/10 pt-4 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="font-semibold text-[#103426]">Development Demo Sample Data</p>
-              <p className="text-xs text-[#252C28]/70">
-                Toggle whether clearly marked DEMO DATA placeholder rescuers and hospitals are displayed alongside verified live records.
-              </p>
+              <p className="font-semibold text-[#103426]">{t.profile.demoToggleTitle}</p>
+              <p className="text-xs text-[#252C28]/70">{t.profile.demoToggleDesc}</p>
             </div>
             <button
               type="button"
@@ -309,7 +340,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                 showDemoData ? 'bg-amber-100 text-amber-950' : 'bg-[#DCE7DA] text-[#103426]'
               }`}
             >
-              {showDemoData ? 'Demo Samples Enabled' : 'Live Verified Only'}
+              {showDemoData ? t.profile.demoEnabledBtn : t.profile.liveOnlyBtn}
             </button>
           </div>
         </div>
@@ -317,7 +348,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
     );
   }
 
-  // Screen 32: Privacy, About & Integration Configuration Status
+  // Screen 32: Privacy, About, Creator Contact & Integration Configuration Status
   if (view === 'privacy_about') {
     return (
       <div className="max-w-3xl mx-auto space-y-6">
@@ -327,48 +358,50 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Profile</span>
+          <span>{t.profile.backToProfile}</span>
         </button>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-          Privacy, Scientific Policy &amp; System Status
+          {t.profile.privacyTitle}
         </h1>
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4 text-sm text-[#252C28]/85 leading-relaxed">
-          <h2 className="font-editorial text-xl font-semibold text-[#103426]">Photo &amp; Location Privacy</h2>
-          <p>
-            Photographs submitted to the preliminary AI identifier are compressed in your browser, sent to the server endpoint for immediate inference, and are not stored on our server filesystem. Only text summaries of preliminary identifications are saved to your account history when you are signed in.
-          </p>
-          <p>
-            Citizen sightings never display exact residential addresses or sensitive species GPS coordinates publicly. Only the approximate town/area and habitat type are shown after administrator moderation.
-          </p>
+          <h2 className="font-editorial text-xl font-semibold text-[#103426]">{t.profile.photoPrivacyTitle}</h2>
+          <p>{t.profile.photoPrivacyPara1}</p>
+          <p>{t.profile.photoPrivacyPara2}</p>
 
           <h2 className="font-editorial text-xl font-semibold text-[#103426] pt-2">
-            Service Configuration Status
+            {t.profile.serviceStatusTitle}
           </h2>
           <dl className="divide-y divide-[#252C28]/10 text-xs">
             <div className="py-2.5 flex justify-between gap-2">
-              <dt className="font-semibold">Firebase Project &amp; Firestore</dt>
-              <dd>{FIREBASE_CONFIG_STATUS.configured ? `Configured (${FIREBASE_CONFIG_STATUS.projectId})` : 'Missing configuration'}</dd>
-            </div>
-            <div className="py-2.5 flex justify-between gap-2">
-              <dt className="font-semibold">Server-Side Gemini AI Endpoint</dt>
+              <dt className="font-semibold">{t.profile.firebaseLabel}</dt>
               <dd>
-                {geminiConfigured === null
-                  ? 'Checking...'
-                  : geminiConfigured
-                  ? 'Configured (GEMINI_API_KEY active on server)'
-                  : 'Not configured (Set GEMINI_API_KEY)'}
+                {FIREBASE_CONFIG_STATUS.configured
+                  ? `${t.profile.firebaseConfiguredPrefix} (${FIREBASE_CONFIG_STATUS.projectId})`
+                  : t.profile.firebaseMissing}
               </dd>
             </div>
             <div className="py-2.5 flex justify-between gap-2">
-              <dt className="font-semibold">Firebase Storage</dt>
-              <dd>{FIREBASE_CONFIG_STATUS.storageConfigured ? 'Bucket configured' : 'Not configured'}</dd>
+              <dt className="font-semibold">{t.profile.geminiLabel}</dt>
+              <dd>
+                {geminiConfigured === null
+                  ? t.profile.checkingStatus
+                  : geminiConfigured
+                  ? t.profile.geminiActive
+                  : t.profile.geminiMissing}
+              </dd>
             </div>
             <div className="py-2.5 flex justify-between gap-2">
-              <dt className="font-semibold">Maps Provider</dt>
-              <dd>Leaflet + OpenStreetMap (no API key required)</dd>
+              <dt className="font-semibold">{t.profile.storageLabel}</dt>
+              <dd>{FIREBASE_CONFIG_STATUS.storageConfigured ? t.profile.storageConfigured : t.profile.storageMissing}</dd>
+            </div>
+            <div className="py-2.5 flex justify-between gap-2">
+              <dt className="font-semibold">{t.profile.mapsLabel}</dt>
+              <dd>{t.profile.mapsProviderValue}</dd>
             </div>
           </dl>
         </div>
+
+        <ContactUsSection t={t.contactUs} projectBy={t.projectBy} />
       </div>
     );
   }
@@ -386,11 +419,9 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
         <div className="max-w-2xl mx-auto rounded-3xl bg-white p-8 border border-[#252C28]/10 text-center space-y-4">
           <Shield className="h-10 w-10 text-[#174B35] mx-auto" />
           <h1 className="font-editorial text-2xl font-semibold text-[#103426]">
-            Administrator Access Required
+            {t.profile.adminRequiredTitle}
           </h1>
-          <p className="text-sm text-[#252C28]/80">
-            This console is restricted to verified SarpaSaathi administrators enforced by Firestore security rules.
-          </p>
+          <p className="text-sm text-[#252C28]/80">{t.profile.adminRequiredBody}</p>
           {!isSignedIn && (
             <button
               type="button"
@@ -408,11 +439,11 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {[
-            { route: 'admin_dashboard' as ScreenRoute, label: 'Overview & Feedback' },
-            { route: 'admin_rescuers' as ScreenRoute, label: 'Rescuers' },
-            { route: 'admin_hospitals' as ScreenRoute, label: 'Hospitals' },
-            { route: 'admin_sightings' as ScreenRoute, label: 'Sightings' },
-            { route: 'admin_species' as ScreenRoute, label: 'Species' },
+            { route: 'admin_dashboard' as ScreenRoute, label: t.profile.adminTabs.overview },
+            { route: 'admin_rescuers' as ScreenRoute, label: t.profile.adminTabs.rescuers },
+            { route: 'admin_hospitals' as ScreenRoute, label: t.profile.adminTabs.hospitals },
+            { route: 'admin_sightings' as ScreenRoute, label: t.profile.adminTabs.sightings },
+            { route: 'admin_species' as ScreenRoute, label: t.profile.adminTabs.species },
           ].map((tab) => (
             <button
               key={tab.route}
@@ -433,7 +464,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           onClick={onRefreshAdmin}
           className="rounded-xl bg-[#DCE7DA] px-4 py-2 text-xs font-semibold text-[#103426] cursor-pointer"
         >
-          Refresh Records
+          {t.profile.refreshRecords}
         </button>
       </div>
     );
@@ -441,9 +472,9 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
     return (
       <div className="space-y-6">
         <div>
-          <p className="text-xs font-medium text-[#B69A55]">Role-Protected Administration</p>
+          <p className="text-xs font-medium text-[#B69A55]">{t.profile.roleProtectedBadge}</p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-            SarpaSaathi Admin Console
+            {t.profile.adminConsoleTitle}
           </h1>
         </div>
 
@@ -459,20 +490,20 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           <div className="space-y-6">
             <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
               <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-                Pending &amp; Past Rescuer Applications ({adminData?.applications.length || 0})
+                {t.profile.pendingAppsTitle} ({adminData?.applications.length || 0})
               </h2>
               {!adminData || adminData.applications.length === 0 ? (
-                <p className="text-sm text-[#252C28]/70">No rescuer applications found.</p>
+                <p className="text-sm text-[#252C28]/70">{t.profile.noAppsFound}</p>
               ) : (
                 <div className="space-y-3">
                   {adminData.applications.map((app) => (
                     <div key={app.id} className="rounded-xl bg-[#F6F3E9] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div className="text-sm space-y-0.5">
                         <p className="font-semibold text-[#103426]">
-                          {app.name} · {app.city}, {app.state} ({app.status})
+                          {app.name} · {app.city}, {app.state} ({translateStatus(app.status)})
                         </p>
                         <p className="text-xs text-[#252C28]/80">
-                          Phone: {app.phone} · Area: {app.serviceArea}
+                          {t.profile.phonePrefix} {app.phone} · {t.profile.areaPrefix} {app.serviceArea}
                         </p>
                         <p className="text-xs text-[#252C28]/70">{app.experience}</p>
                       </div>
@@ -482,21 +513,34 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                             type="button"
                             onClick={async () => {
                               await onApproveRescuerApp(app, 20.5937, 78.9629);
-                              setAdminStatusMsg(`Approved ${app.name} into verified rescuers directory.`);
+                              setAdminStatusMsg(
+                                language === 'hi'
+                                  ? `${app.name} को सत्यापित रेस्क्यूअर निर्देशिका में स्वीकृत किया गया।`
+                                  : `Approved ${app.name} into verified rescuers directory.`
+                              );
                             }}
                             className="rounded-lg bg-[#174B35] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                           >
-                            Approve
+                            {t.profile.approveBtn}
                           </button>
                           <button
                             type="button"
                             onClick={async () => {
-                              await onRejectRescuerApp(app.id, 'Verification requirements incomplete');
-                              setAdminStatusMsg(`Rejected application from ${app.name}.`);
+                              await onRejectRescuerApp(
+                                app.id,
+                                language === 'hi'
+                                  ? 'सत्यापन आवश्यकताएँ अधूरी हैं'
+                                  : 'Verification requirements incomplete'
+                              );
+                              setAdminStatusMsg(
+                                language === 'hi'
+                                  ? `${app.name} का आवेदन अस्वीकृत किया गया।`
+                                  : `Rejected application from ${app.name}.`
+                              );
                             }}
                             className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                           >
-                            Reject
+                            {t.profile.rejectBtn}
                           </button>
                         </div>
                       )}
@@ -508,17 +552,17 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
 
             <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
               <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-                Directory Rescuers ({adminData?.rescuers.length || 0})
+                {t.profile.directoryRescuersTitle} ({adminData?.rescuers.length || 0})
               </h2>
               {!adminData || adminData.rescuers.length === 0 ? (
-                <p className="text-sm text-[#252C28]/70">No live rescuers in Firestore yet.</p>
+                <p className="text-sm text-[#252C28]/70">{t.profile.noLiveRescuers}</p>
               ) : (
                 <div className="space-y-3">
                   {adminData.rescuers.map((r) => (
                     <div key={r.id} className="rounded-xl bg-[#F6F3E9] p-4 flex flex-wrap items-center justify-between gap-3">
                       <div className="text-sm">
                         <p className="font-semibold text-[#103426]">
-                          {r.name} · {r.verificationStatus}
+                          {r.name} · {translateStatus(r.verificationStatus)}
                         </p>
                         <p className="text-xs text-[#252C28]/75">
                           {r.city}, {r.state} · {r.phone}
@@ -532,21 +576,27 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                               r.id,
                               r.verificationStatus === 'verified' ? 'suspended' : 'verified'
                             );
-                            setAdminStatusMsg('Updated rescuer verification status.');
+                            setAdminStatusMsg(
+                              language === 'hi'
+                                ? 'रेस्क्यूअर सत्यापन स्थिति अपडेट की गई।'
+                                : 'Updated rescuer verification status.'
+                            );
                           }}
                           className="rounded-lg border border-[#252C28]/20 bg-white px-3 py-1.5 text-xs font-medium cursor-pointer"
                         >
-                          {r.verificationStatus === 'verified' ? 'Suspend' : 'Re-verify'}
+                          {r.verificationStatus === 'verified' ? t.profile.suspendBtn : t.profile.reverifyBtn}
                         </button>
                         <button
                           type="button"
                           onClick={async () => {
                             await onDeleteRescuer(r.id);
-                            setAdminStatusMsg('Removed rescuer listing.');
+                            setAdminStatusMsg(
+                              language === 'hi' ? 'रेस्क्यूअर सूची हटा दी गई।' : 'Removed rescuer listing.'
+                            );
                           }}
                           className="rounded-lg bg-red-700 px-3 py-1.5 text-xs text-white cursor-pointer"
                         >
-                          Remove
+                          {t.profile.removeBtn}
                         </button>
                       </div>
                     </div>
@@ -560,7 +610,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
         {view === 'admin_hospitals' && (
           <div className="space-y-6">
             <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
-              <h2 className="font-editorial text-xl font-semibold text-[#103426]">Add Verified Hospital Record</h2>
+              <h2 className="font-editorial text-xl font-semibold text-[#103426]">{t.profile.addHospitalTitle}</h2>
               <form
                 className="grid grid-cols-1 sm:grid-cols-2 gap-3"
                 onSubmit={async (e) => {
@@ -574,14 +624,18 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                     lng: Number(hospitalForm.lng) || 78.9629,
                     source: hospitalForm.source,
                   });
-                  setAdminStatusMsg(`Added verified hospital: ${hospitalForm.name}`);
+                  setAdminStatusMsg(
+                    language === 'hi'
+                      ? `सत्यापित अस्पताल जोड़ा गया: ${hospitalForm.name}`
+                      : `Added verified hospital: ${hospitalForm.name}`
+                  );
                   setHospitalForm({ name: '', city: '', state: '', phone: '', lat: '18.5204', lng: '73.8567', source: '' });
                 }}
               >
                 <input
                   type="text"
                   required
-                  placeholder="Hospital Name *"
+                  placeholder={t.profile.hospitalNamePlaceholder}
                   value={hospitalForm.name}
                   onChange={(e) => setHospitalForm((f) => ({ ...f, name: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
@@ -589,7 +643,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="City / District *"
+                  placeholder={t.rescue.cityPlaceholder}
                   value={hospitalForm.city}
                   onChange={(e) => setHospitalForm((f) => ({ ...f, city: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
@@ -597,14 +651,14 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="State *"
+                  placeholder={t.rescue.stateInputPlaceholder}
                   value={hospitalForm.state}
                   onChange={(e) => setHospitalForm((f) => ({ ...f, state: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                 />
                 <input
                   type="text"
-                  placeholder="Verified Hospital Desk Phone"
+                  placeholder={t.profile.hospitalPhonePlaceholder}
                   value={hospitalForm.phone}
                   onChange={(e) => setHospitalForm((f) => ({ ...f, phone: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
@@ -612,21 +666,23 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="Authoritative Source (e.g. State Health Portal) *"
+                  placeholder={t.profile.hospitalSourcePlaceholder}
                   value={hospitalForm.source}
                   onChange={(e) => setHospitalForm((f) => ({ ...f, source: e.target.value }))}
                   className="sm:col-span-2 rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                 />
                 <button type="submit" className="sm:col-span-2 justify-self-start rounded-xl bg-[#174B35] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer">
-                  Save Verified Hospital
+                  {t.profile.saveHospitalBtn}
                 </button>
               </form>
             </div>
             <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-2">
-              <h3 className="font-semibold text-[#103426]">Live Hospitals ({adminData?.hospitals.length || 0})</h3>
+              <h3 className="font-semibold text-[#103426]">
+                {t.profile.liveHospitalsTitle} ({adminData?.hospitals.length || 0})
+              </h3>
               {adminData?.hospitals.map((h) => (
                 <div key={h.id} className="text-xs bg-[#F6F3E9] p-3 rounded-xl">
-                  <strong>{h.name}</strong> · {h.city}, {h.state} · Source: {h.source}
+                  <strong>{h.name}</strong> · {h.city}, {h.state} · {t.rescue.sourcePrefix} {h.source}
                 </div>
               ))}
             </div>
@@ -636,18 +692,18 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
         {view === 'admin_sightings' && (
           <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
             <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-              Citizen Sighting Moderation Queue ({adminData?.sightings.length || 0})
+              {t.profile.moderationQueueTitle} ({adminData?.sightings.length || 0})
             </h2>
             {!adminData || adminData.sightings.length === 0 ? (
-              <p className="text-sm text-[#252C28]/70">No submitted sightings in moderation queue.</p>
+              <p className="text-sm text-[#252C28]/70">{t.profile.noPendingSightings}</p>
             ) : (
               <div className="space-y-3">
                 {adminData.sightings.map((s) => (
                   <div key={s.id} className="rounded-xl bg-[#F6F3E9] p-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="text-sm space-y-0.5">
                       <p className="font-semibold text-[#103426]">
-                        {s.possibleSpecies || 'Unidentified'} · {s.moderationStatus}
-                        {s.deletionRequested ? ' (Deletion Requested)' : ''}
+                        {s.possibleSpecies || t.rescue.unidentifiedObservation} · {translateStatus(s.moderationStatus)}
+                        {s.deletionRequested ? t.profile.deletionRequestedSuffix : ''}
                       </p>
                       <p className="text-xs text-[#252C28]/75">
                         {s.approximateArea}, {s.state} · {s.observedAt}
@@ -659,31 +715,35 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                         type="button"
                         onClick={async () => {
                           await onModerateSighting(s.id, 'approved');
-                          setAdminStatusMsg('Sighting approved for public approximate display.');
+                          setAdminStatusMsg(
+                            language === 'hi'
+                              ? 'अनुमानित सार्वजनिक प्रदर्शन हेतु sighting स्वीकृत की गई।'
+                              : 'Sighting approved for public approximate display.'
+                          );
                         }}
                         className="rounded-lg bg-[#174B35] px-3 py-1.5 text-xs text-white cursor-pointer"
                       >
-                        Approve
+                        {t.profile.approveBtn}
                       </button>
                       <button
                         type="button"
                         onClick={async () => {
                           await onModerateSighting(s.id, 'rejected');
-                          setAdminStatusMsg('Sighting rejected.');
+                          setAdminStatusMsg(language === 'hi' ? 'Sighting अस्वीकृत की गई।' : 'Sighting rejected.');
                         }}
                         className="rounded-lg bg-amber-700 px-3 py-1.5 text-xs text-white cursor-pointer"
                       >
-                        Reject
+                        {t.profile.rejectBtn}
                       </button>
                       <button
                         type="button"
                         onClick={async () => {
                           await onDeleteSighting(s.id);
-                          setAdminStatusMsg('Deleted sighting record.');
+                          setAdminStatusMsg(language === 'hi' ? 'Sighting रिकॉर्ड हटाया गया।' : 'Deleted sighting record.');
                         }}
                         className="rounded-lg bg-red-700 px-3 py-1.5 text-xs text-white cursor-pointer"
                       >
-                        Delete
+                        {t.profile.deleteBtn}
                       </button>
                     </div>
                   </div>
@@ -696,14 +756,18 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
         {view === 'admin_species' && (
           <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
             <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-              Add Verified Species Entry to Encyclopedia
+              {t.profile.addSpeciesTitle}
             </h2>
             <form
               className="grid grid-cols-1 sm:grid-cols-2 gap-3"
               onSubmit={async (e) => {
                 e.preventDefault();
                 await onAddSpecies(speciesForm);
-                setAdminStatusMsg(`Saved verified species: ${speciesForm.commonName}`);
+                setAdminStatusMsg(
+                  language === 'hi'
+                    ? `सत्यापित प्रजाति सहेजी गई: ${speciesForm.commonName}`
+                    : `Saved verified species: ${speciesForm.commonName}`
+                );
                 setSpeciesForm({
                   commonName: '',
                   scientificName: '',
@@ -720,7 +784,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
               <input
                 type="text"
                 required
-                placeholder="Common Name *"
+                placeholder={t.profile.commonNamePlaceholder}
                 value={speciesForm.commonName}
                 onChange={(e) => setSpeciesForm((f) => ({ ...f, commonName: e.target.value }))}
                 className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
@@ -728,14 +792,14 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
               <input
                 type="text"
                 required
-                placeholder="Scientific Binomial Name *"
+                placeholder={t.profile.scientificNamePlaceholder}
                 value={speciesForm.scientificName}
                 onChange={(e) => setSpeciesForm((f) => ({ ...f, scientificName: e.target.value }))}
                 className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
               />
               <input
                 type="text"
-                placeholder="Hindi Name"
+                placeholder={t.profile.hindiNamePlaceholder}
                 value={speciesForm.hindiName}
                 onChange={(e) => setSpeciesForm((f) => ({ ...f, hindiName: e.target.value }))}
                 className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
@@ -745,22 +809,22 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                 onChange={(e) => setSpeciesForm((f) => ({ ...f, category: e.target.value as SpeciesCategory }))}
                 className="rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm bg-white"
               >
-                <option value="non_venomous">Non-venomous</option>
-                <option value="medically_significant">Medically significant</option>
-                <option value="other_venomous">Other venomous</option>
-                <option value="sea_snake">Sea snake</option>
-                <option value="rare_threatened">Rare / Endemic</option>
+                <option value="non_venomous">{t.explore.categoryLabels.non_venomous}</option>
+                <option value="medically_significant">{t.explore.categoryLabels.medically_significant}</option>
+                <option value="other_venomous">{t.explore.categoryLabels.other_venomous}</option>
+                <option value="sea_snake">{t.explore.categoryLabels.sea_snake}</option>
+                <option value="rare_threatened">{t.explore.categoryLabels.rare_threatened}</option>
               </select>
               <input
                 type="text"
                 required
-                placeholder="Authoritative Reference Source (IUCN / ZSI) *"
+                placeholder={t.profile.speciesSourcePlaceholder}
                 value={speciesForm.referenceSource}
                 onChange={(e) => setSpeciesForm((f) => ({ ...f, referenceSource: e.target.value }))}
                 className="sm:col-span-2 rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
               />
               <button type="submit" className="sm:col-span-2 justify-self-start rounded-xl bg-[#174B35] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer">
-                Publish Verified Species
+                {t.profile.publishSpeciesBtn}
               </button>
             </form>
           </div>
@@ -770,10 +834,10 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
-                { label: 'Catalog Species', value: speciesCatalog.length },
-                { label: 'Pending Rescuer Apps', value: adminData?.applications.filter((a) => a.status === 'pending').length || 0 },
-                { label: 'Live Hospitals', value: adminData?.hospitals.length || 0 },
-                { label: 'Pending Sightings', value: adminData?.sightings.filter((s) => s.moderationStatus === 'pending').length || 0 },
+                { label: t.profile.statsCatalogSpecies, value: speciesCatalog.length },
+                { label: t.profile.statsPendingApps, value: adminData?.applications.filter((a) => a.status === 'pending').length || 0 },
+                { label: t.profile.statsLiveHospitals, value: adminData?.hospitals.length || 0 },
+                { label: t.profile.statsPendingSightings, value: adminData?.sightings.filter((s) => s.moderationStatus === 'pending').length || 0 },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl bg-white p-5 border border-[#252C28]/10">
                   <p className="text-xs text-[#252C28]/65">{stat.label}</p>
@@ -786,17 +850,17 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
 
             <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-3">
               <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-                AI Feedback &amp; Directory Error Reports ({adminData?.feedback.length || 0})
+                {t.profile.feedbackReportsTitle} ({adminData?.feedback.length || 0})
               </h2>
               {!adminData || adminData.feedback.length === 0 ? (
-                <p className="text-sm text-[#252C28]/70">No open feedback items.</p>
+                <p className="text-sm text-[#252C28]/70">{t.profile.noOpenFeedback}</p>
               ) : (
                 <div className="space-y-2.5">
                   {adminData.feedback.map((fb) => (
                     <div key={fb.id} className="rounded-xl bg-[#F6F3E9] p-4 flex flex-wrap justify-between gap-3">
                       <div className="text-xs space-y-1">
                         <p className="font-semibold text-[#103426]">
-                          {fb.type} · Status: {fb.status}
+                          {translateFeedbackType(fb.type)} · {t.profile.statusPrefix} {translateStatus(fb.status)}
                         </p>
                         <p className="text-[#252C28]/85">{fb.comment}</p>
                       </div>
@@ -805,11 +869,15 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                           type="button"
                           onClick={async () => {
                             await onResolveFeedback(fb.id);
-                            setAdminStatusMsg('Marked feedback item resolved.');
+                            setAdminStatusMsg(
+                              language === 'hi'
+                                ? 'फीडबैक आइटम हल (Resolved) चिह्नित किया गया।'
+                                : 'Marked feedback item resolved.'
+                            );
                           }}
                           className="rounded-lg bg-[#174B35] px-3 py-1.5 text-xs text-white cursor-pointer"
                         >
-                          Resolve
+                          {t.profile.resolveBtn}
                         </button>
                       )}
                     </div>
@@ -833,12 +901,14 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
           </div>
           <div>
             <h1 className="font-editorial text-2xl font-semibold text-[#103426]">
-              {isSignedIn ? userProfile?.displayName || 'SarpaSaathi Member' : 'Guest Conservation Reader'}
+              {isSignedIn ? userProfile?.displayName || t.profile.memberFallback : t.profile.guestReader}
             </h1>
             <p className="text-xs text-[#252C28]/70">
               {isSignedIn
-                ? `${userProfile?.email} · Preferred Language: ${language.toUpperCase()}`
-                : 'Sign in with Google to sync saved species, learning progress, sightings, and identification history.'}
+                ? `${userProfile?.email} · ${t.profile.preferredLangPrefix} ${
+                    language === 'hi' ? 'हिन्दी (HI)' : 'English (EN)'
+                  }`
+                : t.profile.guestSignInHint}
             </p>
           </div>
         </div>
@@ -865,12 +935,12 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {[
-          { route: 'saved_species' as ScreenRoute, title: `Saved Species (${savedSpeciesIds.length})`, icon: <BookmarkCheck className="h-5 w-5 text-[#174B35]" /> },
-          { route: 'identification_history' as ScreenRoute, title: `Identification History (${identificationHistory.length})`, icon: <History className="h-5 w-5 text-[#174B35]" /> },
-          { route: 'rescuer_apply' as ScreenRoute, title: 'Apply as Verified Rescuer', icon: <ShieldCheck className="h-5 w-5 text-[#174B35]" /> },
-          { route: 'rescuer_portal' as ScreenRoute, title: 'Professional Rescuer Portal', icon: <CheckCircle2 className="h-5 w-5 text-[#174B35]" /> },
-          { route: 'settings' as ScreenRoute, title: 'Settings & Language', icon: <Settings className="h-5 w-5 text-[#174B35]" /> },
-          { route: 'privacy_about' as ScreenRoute, title: 'Privacy, Policy & Status', icon: <Shield className="h-5 w-5 text-[#174B35]" /> },
+          { route: 'saved_species' as ScreenRoute, title: `${t.profile.hubSavedSpecies} (${savedSpeciesIds.length})`, icon: <BookmarkCheck className="h-5 w-5 text-[#174B35]" /> },
+          { route: 'identification_history' as ScreenRoute, title: `${t.profile.hubIdHistory} (${identificationHistory.length})`, icon: <History className="h-5 w-5 text-[#174B35]" /> },
+          { route: 'rescuer_apply' as ScreenRoute, title: t.profile.hubApplyRescuer, icon: <ShieldCheck className="h-5 w-5 text-[#174B35]" /> },
+          { route: 'rescuer_portal' as ScreenRoute, title: t.profile.hubRescuerPortal, icon: <CheckCircle2 className="h-5 w-5 text-[#174B35]" /> },
+          { route: 'settings' as ScreenRoute, title: t.profile.hubSettings, icon: <Settings className="h-5 w-5 text-[#174B35]" /> },
+          { route: 'privacy_about' as ScreenRoute, title: t.profile.hubPrivacyAbout, icon: <Shield className="h-5 w-5 text-[#174B35]" /> },
         ].map((item) => (
           <button
             key={item.route}
@@ -889,32 +959,31 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
       {isAdmin && (
         <div className="rounded-2xl bg-[#103426] text-white p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs text-[#B69A55] font-semibold">Administrator Access Active</p>
-            <p className="text-sm text-[#DCE7DA]">
-              Manage rescuer verification, species records, hospitals, and sighting moderation.
-            </p>
+            <p className="text-xs text-[#B69A55] font-semibold">{t.profile.adminActiveBadge}</p>
+            <p className="text-sm text-[#DCE7DA]">{t.profile.adminActiveDesc}</p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('admin_dashboard')}
             className="rounded-xl bg-[#B69A55] px-5 py-2.5 text-xs font-semibold text-[#103426] cursor-pointer"
           >
-            Open Admin Dashboard
+            {t.profile.openAdminBtn}
           </button>
         </div>
       )}
 
       {isSignedIn && mySightings.length > 0 && (
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-3">
-          <h2 className="font-editorial text-lg font-semibold text-[#103426]">Your Submitted Sightings</h2>
+          <h2 className="font-editorial text-lg font-semibold text-[#103426]">{t.profile.yourSightingsTitle}</h2>
           <div className="space-y-2">
             {mySightings.map((s) => (
               <div key={s.id} className="rounded-xl bg-[#F6F3E9] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span>
-                  <strong>{s.possibleSpecies || 'Observation'}</strong> · {s.approximateArea} · Status: {s.moderationStatus}
+                  <strong>{s.possibleSpecies || t.rescue.unidentifiedObservation}</strong> · {s.approximateArea} ·{' '}
+                  {t.profile.statusPrefix} {translateStatus(s.moderationStatus)}
                 </span>
                 {s.deletionRequested ? (
-                  <span className="text-amber-800 font-medium">Deletion requested</span>
+                  <span className="text-amber-800 font-medium">{t.profile.deletionRequestedLabel}</span>
                 ) : (
                   <button
                     type="button"
@@ -922,7 +991,7 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
                     className="inline-flex items-center gap-1 text-red-700 hover:underline cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Request Deletion</span>
+                    <span>{t.profile.requestDeletionBtn}</span>
                   </button>
                 )}
               </div>
@@ -934,11 +1003,11 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
       {isSignedIn && (
         <div className="rounded-2xl bg-white p-5 border border-[#252C28]/10 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-[#252C28]/75">
-            <p className="font-semibold text-[#103426]">Account &amp; Data Deletion Request</p>
+            <p className="font-semibold text-[#103426]">{t.profile.accountDeletionTitle}</p>
             <p>
               {userProfile?.accountDeletionRequested
-                ? 'Your account deletion request has been logged for administrator processing.'
-                : 'You can request deletion of your profile and stored personal data at any time.'}
+                ? t.profile.accountDeletionLogged
+                : t.profile.accountDeletionDesc}
             </p>
           </div>
           {!userProfile?.accountDeletionRequested && (
@@ -947,11 +1016,13 @@ export const ProfileAndAdminViews: React.FC<ProfileAdminProps> = ({
               onClick={onRequestAccountDeletion}
               className="rounded-xl border border-red-300 px-4 py-2 text-xs font-semibold text-red-800 hover:bg-red-50 cursor-pointer"
             >
-              Request Account Deletion
+              {t.profile.requestAccountDeletionBtn}
             </button>
           )}
         </div>
       )}
+
+      <ContactUsSection t={t.contactUs} projectBy={t.projectBy} />
     </div>
   );
 };

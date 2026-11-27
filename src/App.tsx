@@ -13,7 +13,8 @@ import { BrandLogo } from './components/BrandLogo';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
-import { DEMO_HOSPITALS, DEMO_SIGHTINGS } from './data/demoRecords';
+import { CreatorSocialStrip } from './components/SocialLinks';
+import { DEMO_SIGHTINGS } from './data/demoRecords';
 import { LEARNING_LESSONS } from './data/educationSeed';
 import { SPECIES_SEED } from './data/speciesSeed';
 import { auth, testFirestoreConnection } from './firebase';
@@ -174,6 +175,10 @@ export default function App() {
 
   const t = TRANSLATIONS[language];
 
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   const speciesCatalog = useMemo(() => {
     const map = new Map<string, SpeciesProfile>();
     SPECIES_SEED.forEach((sp) => map.set(sp.id, sp));
@@ -191,8 +196,8 @@ export default function App() {
   }, [liveRescuers]);
 
   const displayedHospitals = useMemo(() => {
-    return showDemoData ? [...liveHospitals, ...DEMO_HOSPITALS] : liveHospitals;
-  }, [liveHospitals, showDemoData]);
+    return liveHospitals.filter((h) => !h.isDemo && h.verificationStatus === 'verified');
+  }, [liveHospitals]);
 
   const displayedSightings = useMemo(() => {
     return showDemoData ? [...liveApprovedSightings, ...DEMO_SIGHTINGS] : liveApprovedSightings;
@@ -293,10 +298,10 @@ export default function App() {
     } catch (err) {
       setBannerNotice({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Unable to sync account workspace.',
+        message: err instanceof Error ? err.message : t.systemErrors.syncFailed,
       });
     }
-  }, [language]);
+  }, [language, t.systemErrors.syncFailed]);
 
   useEffect(() => {
     testFirestoreConnection();
@@ -338,11 +343,11 @@ export default function App() {
         type: 'error',
         message:
           err instanceof Error
-            ? `Sign-in notice: ${err.message}`
-            : 'Unable to complete Google sign-in. Ensure popups are allowed for this window.',
+            ? `${t.systemErrors.signInNoticePrefix} ${err.message}`
+            : t.systemErrors.signInFallback,
       });
     }
-  }, []);
+  }, [t.systemErrors.signInFallback, t.systemErrors.signInNoticePrefix]);
 
   const handleSignOut = useCallback(async () => {
     await signOutUser();
@@ -429,7 +434,10 @@ export default function App() {
       try {
         const res = await fetch('/api/identify', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept-Language': language,
+          },
           body: JSON.stringify({
             imageBase64: payload.base64,
             mimeType: payload.mimeType,
@@ -453,16 +461,14 @@ export default function App() {
           } catch {
             throw new Error(
               res.ok
-                ? 'Received an unexpected response from the identification server.'
-                : `Identification service returned HTTP ${res.status}. Please try again.`
+                ? t.systemErrors.unexpectedServer
+                : t.systemErrors.serverHttpError.replace('{status}', String(res.status))
             );
           }
         }
 
         if (!res.ok || !data.ok || !data.result) {
-          throw new Error(
-            data.error || 'Preliminary identification service could not process this image.'
-          );
+          throw new Error(data.error || t.systemErrors.identifyFailed);
         }
 
         const matched = speciesCatalog.find(
@@ -487,9 +493,7 @@ export default function App() {
         }
       } catch (err) {
         const errorMsg =
-          err instanceof Error
-            ? err.message
-            : 'Identification failed. Keep a safe distance and contact a verified rescuer.';
+          err instanceof Error ? err.message : t.systemErrors.identifyFailed;
         setIdentifyError(errorMsg);
         setBannerNotice({
           type: 'error',
@@ -498,26 +502,26 @@ export default function App() {
         navigate('identify_camera');
       }
     },
-    [firebaseUser, language, navigate, speciesCatalog]
+    [firebaseUser, language, navigate, speciesCatalog, t.systemErrors.identifyFailed, t.systemErrors.serverHttpError, t.systemErrors.unexpectedServer]
   );
 
   const handleRequestLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      setLocationStatus('Geolocation is not supported in this browser. Use text search instead.');
+      setLocationStatus(t.geo.unsupported);
       return;
     }
-    setLocationStatus('Requesting browser location...');
+    setLocationStatus(t.geo.requesting);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setLocationStatus('Map centred using your approximate browser location.');
+        setLocationStatus(t.geo.centred);
       },
       () => {
-        setLocationStatus('Location permission declined. You can continue using city/PIN search.');
+        setLocationStatus(t.geo.declined);
       },
       { enableHighAccuracy: false, timeout: 8000 }
     );
-  }, []);
+  }, [t.geo.centred, t.geo.declined, t.geo.requesting, t.geo.unsupported]);
 
   const handleRefreshAdmin = useCallback(async () => {
     if (!isAdmin) return;
@@ -529,7 +533,7 @@ export default function App() {
   // Welcome Onboarding Screen (Full-bleed pre-shell view)
   if (route === 'welcome') {
     return (
-      <ErrorBoundary>
+      <ErrorBoundary language={language}>
         <OfflineIndicator message={t.common.offlineNotice} />
         <WelcomeScreen
           t={t}
@@ -557,7 +561,7 @@ export default function App() {
   })();
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary language={language}>
       <div className="min-h-screen bg-[#F6F3E9] text-[#252C28] flex flex-col">
         <OfflineIndicator message={t.common.offlineNotice} />
 
@@ -569,13 +573,13 @@ export default function App() {
               type="button"
               onClick={() => navigate('home')}
               className="text-left focus:outline-none cursor-pointer shrink-0"
-              aria-label="SarpaSaathi Home"
+              aria-label={`${t.brandName} — ${t.nav.home}`}
             >
               <BrandLogo variant="primary" />
             </button>
 
             {/* Zone 2: Desktop Primary Links (Single-line whitespace-nowrap) */}
-            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
+            <nav aria-label={t.nav.home} className="hidden lg:flex items-center gap-1">
               {(
                 [
                   { id: 'home', label: t.nav.home, target: 'home' as ScreenRoute },
@@ -614,13 +618,13 @@ export default function App() {
                 type="button"
                 onClick={() => handleChangeLanguage(language === 'en' ? 'hi' : 'en')}
                 className="rounded-xl border border-[#252C28]/15 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#103426] hover:bg-[#DCE7DA]/40 whitespace-nowrap shrink-0 cursor-pointer"
-                aria-label="Toggle language between English and Hindi"
+                aria-label={t.common.languageLabel}
               >
                 {language === 'en' ? 'हिन्दी' : 'EN'}
               </button>
 
               <div className="hidden sm:block">
-                <PWAInstallButton compact />
+                <PWAInstallButton compact language={language} />
               </div>
 
               <button
@@ -634,7 +638,7 @@ export default function App() {
                 }`}
               >
                 <User className="h-3.5 w-3.5" />
-                <span>{firebaseUser ? t.nav.profile : 'Sign In'}</span>
+                <span>{firebaseUser ? t.nav.profile : t.nav.signIn}</span>
               </button>
 
               <button
@@ -644,7 +648,7 @@ export default function App() {
               >
                 <AlertOctagon className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">{t.nav.emergency}</span>
-                <span className="sm:hidden">SOS</span>
+                <span className="sm:hidden">{t.nav.emergencyCompact}</span>
               </button>
             </div>
           </div>
@@ -665,7 +669,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setBannerNotice(null)}
-                aria-label="Dismiss notification"
+                aria-label={t.common.cancel}
                 className="p-1 rounded-lg hover:bg-black/5 cursor-pointer shrink-0"
               >
                 <X className="h-4 w-4" />
@@ -675,7 +679,7 @@ export default function App() {
         )}
 
         {/* Main View Area */}
-        <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 pb-24 lg:pb-12">
+        <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 pb-10 lg:pb-12">
           {route === 'home' && (
             <HomeScreen
               t={t}
@@ -745,6 +749,7 @@ export default function App() {
           {route === 'encyclopedia' && (
             <EncyclopediaScreen
               t={t}
+              language={language}
               speciesCatalog={speciesCatalog}
               savedIds={savedSpeciesIds}
               onToggleSave={handleToggleSaveSpecies}
@@ -758,6 +763,8 @@ export default function App() {
           {route === 'species_detail' && (
             <SpeciesDetailScreen
               species={selectedSpecies}
+              t={t}
+              language={language}
               isSaved={savedSpeciesIds.includes(selectedSpecies.id)}
               onToggleSave={() => handleToggleSaveSpecies(selectedSpecies.id)}
               onBack={() => navigate('encyclopedia')}
@@ -818,6 +825,7 @@ export default function App() {
             <RescueAndMapViews
               view={route}
               t={t}
+              language={language}
               isOnline={isOnline}
               isSignedIn={Boolean(firebaseUser)}
               showDemoData={showDemoData}
@@ -844,7 +852,7 @@ export default function App() {
               }}
               onSubmitSighting={async (form) => {
                 if (!firebaseUser) {
-                  throw new Error('Please sign in first.');
+                  throw new Error(t.systemErrors.pleaseSignIn);
                 }
                 await submitCitizenSighting(firebaseUser.uid, form);
                 const updated = await fetchMySightings(firebaseUser.uid).catch(() => []);
@@ -852,7 +860,7 @@ export default function App() {
               }}
               onSubmitRescuerApp={async (form) => {
                 if (!firebaseUser) {
-                  throw new Error('Please sign in first.');
+                  throw new Error(t.systemErrors.pleaseSignIn);
                 }
                 await submitRescuerApplication(firebaseUser.uid, form);
                 const updated = await fetchMyRescuerApplications(firebaseUser.uid).catch(() => []);
@@ -978,41 +986,45 @@ export default function App() {
           )}
         </main>
 
-        {/* Desktop Editorial Footer */}
-        <footer className="hidden lg:block bg-[#103426] text-[#F6F3E9] border-t border-white/10">
-          <div className="max-w-7xl mx-auto px-6 py-8 flex flex-wrap items-center justify-between gap-6">
-            <div className="space-y-1.5">
-              <BrandLogo variant="dark" showTagline taglineText={t.tagline} />
-              <p className="text-xs font-medium text-[#B69A55]">
-                A Project by Untamed Chronicles (Rahul Mishra)
-              </p>
+        {/* Responsive Editorial Footer */}
+        <footer className="bg-[#103426] text-[#F6F3E9] border-t border-white/10 pb-24 lg:pb-8">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-6">
+              <div className="space-y-1.5">
+                <BrandLogo variant="dark" showTagline taglineText={t.tagline} />
+                <p className="text-xs font-medium text-[#B69A55]">{t.projectBy}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-[#DCE7DA]">
+                <button type="button" onClick={() => navigate('safety_centre')} className="hover:text-white cursor-pointer">
+                  {t.nav.safety}
+                </button>
+                <button type="button" onClick={() => navigate('myth_buster')} className="hover:text-white cursor-pointer">
+                  {t.nav.myths}
+                </button>
+                <button type="button" onClick={() => navigate('map')} className="hover:text-white cursor-pointer">
+                  {t.footer.rescuerHospitalMap}
+                </button>
+                <button type="button" onClick={() => navigate('rescuer_apply')} className="hover:text-white cursor-pointer">
+                  {t.footer.applyAsRescuer}
+                </button>
+                <button type="button" onClick={() => navigate('privacy_about')} className="hover:text-white cursor-pointer">
+                  {t.footer.privacyPolicy}
+                </button>
+                <button type="button" onClick={() => navigate('welcome')} className="hover:text-white cursor-pointer">
+                  {t.footer.onboarding}
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-5 text-xs text-[#DCE7DA]">
-              <button type="button" onClick={() => navigate('safety_centre')} className="hover:text-white cursor-pointer">
-                {t.nav.safety}
-              </button>
-              <button type="button" onClick={() => navigate('myth_buster')} className="hover:text-white cursor-pointer">
-                {t.nav.myths}
-              </button>
-              <button type="button" onClick={() => navigate('map')} className="hover:text-white cursor-pointer">
-                Rescuer &amp; Hospital Map
-              </button>
-              <button type="button" onClick={() => navigate('rescuer_apply')} className="hover:text-white cursor-pointer">
-                Apply as Rescuer
-              </button>
-              <button type="button" onClick={() => navigate('privacy_about')} className="hover:text-white cursor-pointer">
-                Privacy &amp; Scientific Policy
-              </button>
-              <button type="button" onClick={() => navigate('welcome')} className="hover:text-white cursor-pointer">
-                Onboarding
-              </button>
+
+            <div className="border-t border-white/10 pt-4">
+              <CreatorSocialStrip t={t.socials} variant="dark" />
             </div>
           </div>
         </footer>
 
         {/* Mobile 5-Tab Bottom Navigation Bar */}
         <nav
-          aria-label="Mobile bottom navigation"
+          aria-label={t.nav.home}
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#252C28]/10 px-2 py-1.5"
         >
           <div className="grid grid-cols-5 gap-1">

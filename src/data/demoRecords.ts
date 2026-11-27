@@ -1,4 +1,4 @@
-import type { HospitalRecord, RescuerRecord, SightingRecord } from '../types/domain';
+import type { LanguageCode, RescuerRecord, SightingRecord } from '../types/domain';
 
 /**
  * STRICT DEMO DATA SEPARATION:
@@ -72,39 +72,6 @@ export const DEMO_RESCUERS: RescuerRecord[] = [
   },
 ];
 
-export const DEMO_HOSPITALS: HospitalRecord[] = [
-  {
-    id: 'demo-hospital-1',
-    name: 'Sample District General Hospital — Pune (DEMO DATA)',
-    city: 'Pune',
-    district: 'Pune',
-    state: 'Maharashtra',
-    phone: '+91 00000 00011',
-    lat: 18.526,
-    lng: 73.872,
-    capabilitiesNote: 'DEMO DATA — Verify actual snakebite anti-venom availability with local health authorities.',
-    source: 'DEMO PLACEHOLDER (Not a live hospital directory entry)',
-    verificationStatus: 'verified',
-    lastVerifiedDate: 'DEMO RECORD',
-    isDemo: true,
-  },
-  {
-    id: 'demo-hospital-2',
-    name: 'Sample Community Health Centre — Bengaluru (DEMO DATA)',
-    city: 'Bengaluru',
-    district: 'Bengaluru Urban',
-    state: 'Karnataka',
-    phone: '+91 00000 00012',
-    lat: 12.936,
-    lng: 77.599,
-    capabilitiesNote: 'DEMO DATA — Verify actual emergency trauma & antivenom stock directly.',
-    source: 'DEMO PLACEHOLDER (Not a live hospital directory entry)',
-    verificationStatus: 'verified',
-    lastVerifiedDate: 'DEMO RECORD',
-    isDemo: true,
-  },
-];
-
 export const DEMO_SIGHTINGS: SightingRecord[] = [
   {
     id: 'demo-sighting-1',
@@ -122,3 +89,19 @@ export const DEMO_SIGHTINGS: SightingRecord[] = [
     isDemo: true,
   },
 ];
+
+export function localizeDemoSighting(s: SightingRecord, language: LanguageCode): SightingRecord {
+  if (language === 'en' || !s.isDemo) return s;
+  if (s.id === 'demo-sighting-1') {
+    return {
+      ...s,
+      possibleSpecies: 'धामन / भारतीय रैट स्नेक (Ptyas mucosa)',
+      approximateArea: 'कोथरूड के पास कृषि मेड़ (अनुमानित क्षेत्र)',
+      state: 'महाराष्ट्र',
+      habitatType: 'खेत / कृषि मेड़',
+      observation: 'पत्थर की मेड़ के पास धूप सेंकते देखा गया, फिर शांत होकर लंबी घास में चला गया।',
+      notes: 'डेवलपमेंट परीक्षण के लिए नमूना नागरिक विज्ञान रिकॉर्ड।',
+    };
+  }
+  return s;
+}

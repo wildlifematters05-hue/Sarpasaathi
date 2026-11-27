@@ -137,8 +137,10 @@ const BITE_RESPONSE_STEPS: AnimatedStep[] = [
 const CartoonSceneCanvas: React.FC<{
   stepId: string;
   reducedMotion: boolean;
-}> = ({ stepId, reducedMotion }) => {
+  language: LanguageCode;
+}> = ({ stepId, reducedMotion, language }) => {
   const dur = reducedMotion ? 0 : 1;
+  const isHi = language === 'hi';
 
   return (
     <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden border border-[#252C28]/12 bg-[#F8F4E8]">
@@ -146,7 +148,11 @@ const CartoonSceneCanvas: React.FC<{
         viewBox="0 0 640 400"
         className="w-full h-full"
         role="img"
-        aria-label={`Animated cartoon illustration for ${stepId}`}
+        aria-label={
+          isHi
+            ? `चरण ${stepId} के लिए एनिमेटेड सुरक्षा चित्रण`
+            : `Animated cartoon illustration for ${stepId}`
+        }
       >
         <defs>
           <linearGradient id="skyDay" x1="0" y1="0" x2="0" y2="1">
@@ -197,7 +203,7 @@ const CartoonSceneCanvas: React.FC<{
               animate={reducedMotion ? undefined : { opacity: [0.45, 1, 0.45] }}
               transition={{ duration: 2, repeat: Infinity }}
             />
-            <rect x="308" y="286" width="96" height="24" rx="12" fill="#174B35" />
+            <rect x="298" y="286" width="116" height="24" rx="12" fill="#174B35" />
             <text
               x="356"
               y="302"
@@ -207,7 +213,7 @@ const CartoonSceneCanvas: React.FC<{
               fontWeight="700"
               fontFamily="sans-serif"
             >
-              2m+ SAFE
+              {isHi ? '2m+ सुरक्षित' : '2m+ SAFE'}
             </text>
 
             {/* Cartoon person stepping calmly back */}
@@ -313,7 +319,7 @@ const CartoonSceneCanvas: React.FC<{
               <circle cx="90" cy="75" r="46" stroke="#DC2626" strokeWidth="8" fill="none" />
               <path d="M58 107 L122 43" stroke="#DC2626" strokeWidth="8" strokeLinecap="round" />
               <text x="90" y="138" textAnchor="middle" fontSize="12" fontWeight="700" fill="#991B1B" fontFamily="sans-serif">
-                NO STICKS / CATCHING
+                {isHi ? 'डंडे से न छेड़ें' : 'NO STICKS / CATCHING'}
               </text>
             </g>
           </g>
@@ -363,7 +369,7 @@ const CartoonSceneCanvas: React.FC<{
                 strokeLinejoin="round"
               />
               <text x="60" y="106" textAnchor="middle" fontSize="11" fontWeight="700" fill="#103426" fontFamily="sans-serif">
-                SHAKE BOOTS FIRST
+                {isHi ? 'जूते पहले झाड़ें' : 'SHAKE BOOTS FIRST'}
               </text>
             </motion.g>
           </g>
@@ -401,9 +407,9 @@ const CartoonSceneCanvas: React.FC<{
             </motion.g>
 
             {/* Clear Safe Direction Arrow */}
-            <rect x="242" y="110" width="160" height="36" rx="18" fill="#174B35" />
+            <rect x="232" y="110" width="180" height="36" rx="18" fill="#174B35" />
             <text x="322" y="133" textAnchor="middle" fill="#FFF" fontSize="13" fontWeight="700" fontFamily="sans-serif">
-              STEP AWAY SAFELY →
+              {isHi ? 'सुरक्षित दूर हटें →' : 'STEP AWAY SAFELY →'}
             </text>
           </g>
         )}
@@ -449,7 +455,7 @@ const CartoonSceneCanvas: React.FC<{
                 transition={{ duration: 2.4 * dur, repeat: Infinity }}
               />
               <text x="82" y="80" textAnchor="middle" fontSize="11" fontWeight="700" fill="#174B35" fontFamily="sans-serif">
-                STAY STILL &amp; CALM
+                {isHi ? 'शांत व स्थिर रहें' : 'STAY STILL & CALM'}
               </text>
             </g>
           </g>
@@ -490,7 +496,7 @@ const CartoonSceneCanvas: React.FC<{
 
             <rect x="170" y="64" width="300" height="38" rx="19" fill="#174B35" />
             <text x="320" y="88" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700" fontFamily="sans-serif">
-              REMOVE RINGS &amp; WATCH EARLY
+              {isHi ? 'अंगूठी व घड़ी तुरंत उतारें' : 'REMOVE RINGS & WATCH EARLY'}
             </text>
           </g>
         )}
@@ -514,9 +520,9 @@ const CartoonSceneCanvas: React.FC<{
               <rect x="360" y="214" width="32" height="78" rx="6" fill="#FFFFFF" stroke="#174B35" strokeWidth="2.5" />
             </motion.g>
             {/* Check badge */}
-            <rect x="175" y="84" width="290" height="40" rx="20" fill="#174B35" />
+            <rect x="160" y="84" width="320" height="40" rx="20" fill="#174B35" />
             <text x="320" y="109" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="700" fontFamily="sans-serif">
-              LOOSE SPLINT · NO TOURNIQUET
+              {isHi ? 'हल्की खपच्ची · कसी पट्टी नहीं' : 'LOOSE SPLINT · NO TOURNIQUET'}
             </text>
           </g>
         )}
@@ -567,7 +573,7 @@ const CartoonSceneCanvas: React.FC<{
             {/* Bottom prohibition bar */}
             <rect x="42" y="54" width="370" height="38" rx="19" fill="#991B1B" />
             <text x="227" y="78" textAnchor="middle" fill="#FFFFFF" fontSize="12.5" fontWeight="700" fontFamily="sans-serif">
-              NO CUTTING · NO SUCKING · NO ICE · NO HERBS
+              {isHi ? 'न काटें · न चूसें · न बर्फ · न जड़ी-बूटी' : 'NO CUTTING · NO SUCKING · NO ICE · NO HERBS'}
             </text>
           </g>
         )}
@@ -601,7 +607,11 @@ export const EmergencyAnimatedGuide: React.FC<{
 
   return (
     <section
-      aria-label="Animated step-by-step snake safety and bite response guide"
+      aria-label={
+        language === 'hi'
+          ? 'एनिमेटेड कदम-दर-कदम साँप सुरक्षा और सर्पदंश प्रतिक्रिया मार्गदर्शिका'
+          : 'Animated step-by-step snake safety and bite response guide'
+      }
       className="rounded-3xl bg-white border border-[#252C28]/10 p-5 sm:p-6 space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -661,6 +671,7 @@ export const EmergencyAnimatedGuide: React.FC<{
               <CartoonSceneCanvas
                 stepId={activeStep.id}
                 reducedMotion={prefersReducedMotion}
+                language={language}
               />
             </motion.div>
           </AnimatePresence>
@@ -741,7 +752,7 @@ export const EmergencyAnimatedGuide: React.FC<{
                     setIsPlaying(false);
                     setStepIdx((prev) => (prev - 1 + steps.length) % steps.length);
                   }}
-                  aria-label="Previous step"
+                  aria-label={language === 'hi' ? 'पिछला कदम' : 'Previous step'}
                   className="inline-flex items-center gap-1 rounded-xl border border-[#252C28]/15 bg-white px-3 py-2 text-xs font-semibold text-[#103426] hover:bg-[#F6F3E9] cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
@@ -753,7 +764,7 @@ export const EmergencyAnimatedGuide: React.FC<{
                     setIsPlaying(false);
                     setStepIdx((prev) => (prev + 1) % steps.length);
                   }}
-                  aria-label="Next step"
+                  aria-label={language === 'hi' ? 'अगला कदम' : 'Next step'}
                   className="inline-flex items-center gap-1 rounded-xl bg-[#174B35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#103426] cursor-pointer"
                 >
                   <span>{language === 'hi' ? 'अगला' : 'Next'}</span>

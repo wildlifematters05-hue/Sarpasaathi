@@ -12,16 +12,24 @@ const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json({ limit: '8mb' }));
 
-app.use((err: Error & { type?: string; status?: number }, _req: Request, res: Response, next: express.NextFunction) => {
+app.use((err: Error & { type?: string; status?: number }, req: Request, res: Response, next: express.NextFunction) => {
+  const isHi = String(req.headers['accept-language'] || '').toLowerCase().startsWith('hi');
   if (err?.type === 'entity.too.large') {
     res.status(413).json({
       ok: false,
-      error: 'Uploaded image payload exceeds the 8 MB server limit. Please choose a smaller photograph.',
+      error: isHi
+        ? 'अपलोड की गई फ़ोटो 8 MB सर्वर सीमा से अधिक है। कृपया छोटी फ़ोटो चुनें।'
+        : 'Uploaded image payload exceeds the 8 MB server limit. Please choose a smaller photograph.',
     });
     return;
   }
   if (err instanceof SyntaxError && 'body' in err) {
-    res.status(400).json({ ok: false, error: 'Malformed JSON payload sent to identification API.' });
+    res.status(400).json({
+      ok: false,
+      error: isHi
+        ? 'पहचान API को अमान्य JSON डेटा भेजा गया।'
+        : 'Malformed JSON payload sent to identification API.',
+    });
     return;
   }
   next(err);
@@ -63,23 +71,36 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.post('/api/identify', async (req: Request, res: Response) => {
+  const body = req.body as { imageBase64?: unknown; mimeType?: unknown; language?: unknown } | undefined;
+  const language: 'en' | 'hi' =
+    body?.language === 'hi' ||
+    String(req.headers['accept-language'] || '').toLowerCase().startsWith('hi')
+      ? 'hi'
+      : 'en';
+  const isHi = language === 'hi';
+
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
   if (!checkRateLimit(clientIp)) {
     res.status(429).json({
       ok: false,
-      error: 'Too many identification requests. Please wait a few minutes and try again.',
+      error: isHi
+        ? 'बहुत अधिक पहचान अनुरोध भेजे गए हैं। कृपया कुछ मिनट प्रतीक्षा करें और पुनः प्रयास करें।'
+        : 'Too many identification requests. Please wait a few minutes and try again.',
     });
     return;
   }
 
   try {
-    const body = req.body as { imageBase64?: unknown; mimeType?: unknown; language?: unknown };
     if (typeof body?.imageBase64 !== 'string' || typeof body?.mimeType !== 'string') {
-      res.status(400).json({ ok: false, error: 'Invalid request body. Expected imageBase64 and mimeType.' });
+      res.status(400).json({
+        ok: false,
+        error: isHi
+          ? 'अमान्य अनुरोध डेटा। imageBase64 और mimeType आवश्यक हैं।'
+          : 'Invalid request body. Expected imageBase64 and mimeType.',
+      });
       return;
     }
 
-    const language = body.language === 'hi' ? 'hi' : 'en';
     const result = await identifySnakeImage({
       imageBase64: body.imageBase64,
       mimeType: body.mimeType,
@@ -93,7 +114,9 @@ app.post('/api/identify', async (req: Request, res: Response) => {
     const message =
       err.statusCode
         ? err.message
-        : 'Preliminary identification is temporarily unavailable. Please stay safe and contact a verified local rescuer.';
+        : isHi
+          ? 'प्रारंभिक पहचान अस्थायी रूप से अनुपलब्ध है। कृपया सुरक्षित रहें और सत्यापित स्थानीय रेस्क्यूअर से संपर्क करें।'
+          : 'Preliminary identification is temporarily unavailable. Please stay safe and contact a verified local rescuer.';
     console.error('[api/identify error]', statusCode, err.message);
     res.status(statusCode).json({ ok: false, error: message });
   }

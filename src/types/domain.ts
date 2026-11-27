@@ -210,7 +210,9 @@ export interface LearningLesson {
   titleEn: string;
   titleHi: string;
   topicTag: string;
+  topicTagHi?: string;
   readTime: string;
+  readTimeHi?: string;
   summaryEn: string;
   summaryHi: string;
   sections: Array<{

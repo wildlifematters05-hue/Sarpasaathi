@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import type { HospitalRecord, RescuerRecord } from '../types/domain';
+import { TRANSLATIONS } from '../i18n/translations';
+import type { HospitalRecord, LanguageCode, RescuerRecord } from '../types/domain';
 
 interface LeafletMapViewProps {
   rescuers: RescuerRecord[];
@@ -8,6 +9,7 @@ interface LeafletMapViewProps {
   userLocation: { lat: number; lng: number } | null;
   onSelectRescuer?: (rescuer: RescuerRecord) => void;
   heightClass?: string;
+  language?: LanguageCode;
 }
 
 export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
@@ -16,9 +18,11 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
   userLocation,
   onSelectRescuer,
   heightClass = 'h-80 sm:h-96',
+  language = 'en',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const mapT = TRANSLATIONS[language].mapUi;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -59,7 +63,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
         fillOpacity: 1,
       })
         .addTo(map)
-        .bindPopup('<strong>Your Approximate Location</strong>');
+        .bindPopup(`<strong>${mapT.approxLocation}</strong>`);
     }
 
     rescuers.forEach((rescuer) => {
@@ -87,7 +91,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
       if (rescuer.isDemo) {
         const demoNote = document.createElement('div');
         demoNote.className = 'font-medium text-amber-700';
-        demoNote.textContent = 'DEMO DATA — Sample placeholder only';
+        demoNote.textContent = mapT.demoDataPopup;
         container.appendChild(demoNote);
       }
 
@@ -95,7 +99,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mt-1 px-2.5 py-1 rounded bg-[#174B35] text-white text-xs font-medium cursor-pointer';
-        btn.textContent = 'View Profile';
+        btn.textContent = mapT.viewProfile;
         btn.onclick = () => onSelectRescuer(rescuer);
         container.appendChild(btn);
       }
@@ -129,7 +133,7 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
       dir.target = '_blank';
       dir.rel = 'noopener noreferrer';
       dir.className = 'inline-block mt-1 text-[#174B35] underline font-medium';
-      dir.textContent = 'Open Directions';
+      dir.textContent = mapT.openDirections;
       container.appendChild(dir);
 
       marker.bindPopup(container);
@@ -141,13 +145,13 @@ export const LeafletMapView: React.FC<LeafletMapViewProps> = ({
         mapRef.current = null;
       }
     };
-  }, [rescuers, hospitals, userLocation, onSelectRescuer]);
+  }, [rescuers, hospitals, userLocation, onSelectRescuer, language, mapT]);
 
   return (
     <div
       ref={containerRef}
       className={`w-full ${heightClass} rounded-2xl overflow-hidden border border-[#252C28]/15 bg-[#DCE7DA]/40`}
-      aria-label="Interactive OpenStreetMap showing verified rescuers and hospitals"
+      aria-label={mapT.ariaLabel}
     />
   );
 };

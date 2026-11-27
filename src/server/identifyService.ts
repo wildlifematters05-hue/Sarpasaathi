@@ -163,40 +163,63 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
   public readonly id = 'gemini-4-hydrogen-preliminary';
 
   public async classify(input: IdentifyInput): Promise<PreliminaryIdentificationResult> {
+    const isHi = input.language === 'hi';
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      const err = new Error('GEMINI_API_KEY is not configured on the server.');
+      const err = new Error(
+        isHi
+          ? 'सर्वर पर GEMINI_API_KEY कॉन्फ़िगर नहीं है।'
+          : 'GEMINI_API_KEY is not configured on the server.'
+      );
       (err as Error & { statusCode?: number }).statusCode = 503;
       throw err;
     }
 
     const normalizedMime = input.mimeType === 'image/jpg' ? 'image/jpeg' : input.mimeType;
     if (!ALLOWED_MIME_TYPES.has(input.mimeType.toLowerCase())) {
-      const err = new Error('Unsupported image format. Please upload a JPEG, PNG, or WebP photograph.');
+      const err = new Error(
+        isHi
+          ? 'असमर्थित इमेज प्रारूप। कृपया JPEG, PNG या WebP फ़ोटो अपलोड करें।'
+          : 'Unsupported image format. Please upload a JPEG, PNG, or WebP photograph.'
+      );
       (err as Error & { statusCode?: number }).statusCode = 400;
       throw err;
     }
 
     const cleanedBase64 = input.imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim();
     if (!cleanedBase64) {
-      const err = new Error('Empty image payload provided.');
+      const err = new Error(
+        isHi ? 'खाली इमेज डेटा भेजा गया है।' : 'Empty image payload provided.'
+      );
       (err as Error & { statusCode?: number }).statusCode = 400;
       throw err;
     }
 
     const decodedBytes = Buffer.from(cleanedBase64, 'base64');
     if (decodedBytes.length === 0) {
-      const err = new Error('Invalid image encoding. Please re-select the photograph and try again.');
+      const err = new Error(
+        isHi
+          ? 'अमान्य इमेज एन्कोडिंग। कृपया फ़ोटो फिर से चुनें और प्रयास करें।'
+          : 'Invalid image encoding. Please re-select the photograph and try again.'
+      );
       (err as Error & { statusCode?: number }).statusCode = 400;
       throw err;
     }
     if (decodedBytes.length > MAX_IMAGE_BYTES) {
-      const err = new Error('Image exceeds the 6 MB upload limit. Please compress or choose a smaller photograph.');
+      const err = new Error(
+        isHi
+          ? 'फ़ोटो 6 MB अपलोड सीमा से अधिक है। कृपया छोटी या कम्प्रेस की गई फ़ोटो चुनें।'
+          : 'Image exceeds the 6 MB upload limit. Please compress or choose a smaller photograph.'
+      );
       (err as Error & { statusCode?: number }).statusCode = 413;
       throw err;
     }
     if (!hasValidImageSignature(decodedBytes, normalizedMime)) {
-      const err = new Error('Invalid or corrupted image file. Please select a valid JPEG, PNG, or WebP photo.');
+      const err = new Error(
+        isHi
+          ? 'अमान्य या क्षतिग्रस्त इमेज फ़ाइल। कृपया मान्य JPEG, PNG या WebP फ़ोटो चुनें।'
+          : 'Invalid or corrupted image file. Please select a valid JPEG, PNG, or WebP photo.'
+      );
       (err as Error & { statusCode?: number }).statusCode = 400;
       throw err;
     }
@@ -214,10 +237,9 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
     const timeoutId = setTimeout(() => controller.abort(), 50000);
 
     try {
-      const langNote =
-        input.language === 'hi'
-          ? 'Provide safetyGuidance, uncertaintyExplanation, visualFeatures, physicalCharacteristics, habitatAndDistribution, dietAndBehaviour, and alternative reasons in clear, simple Hindi while keeping scientific names in Latin binomial form.'
-          : 'Provide all descriptive fields in clear, accessible English while keeping scientific names in Latin binomial form.';
+      const langNote = isHi
+        ? 'Provide possibleCommonName, safetyGuidance, uncertaintyExplanation, visualFeatures, physicalCharacteristics, habitatAndDistribution, dietAndBehaviour, and alternatives (both commonName and reason) in natural, simple Indian Hindi (Devanagari script). Keep scientificName, family, genus, and alternatives.scientificName strictly in Latin scientific form (or "Not applicable" if no snake is detected). Keep confidenceCategory and medicalSignificanceCategory as the exact schema enum values.'
+        : 'Provide all descriptive fields in clear, accessible English while keeping scientific names in Latin binomial form.';
 
       const buildParams = (model: string, signal: AbortSignal) => ({
         model,
@@ -332,7 +354,11 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
 
       const rawText = (response?.text ?? '').trim();
       if (!rawText) {
-        const err = new Error('The AI service returned an empty response. Please try again.');
+        const err = new Error(
+          isHi
+            ? 'AI सेवा से खाली उत्तर प्राप्त हुआ। कृपया पुनः प्रयास करें।'
+            : 'The AI service returned an empty response. Please try again.'
+        );
         (err as Error & { statusCode?: number }).statusCode = 502;
         throw err;
       }
@@ -341,14 +367,22 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
       try {
         parsedJson = JSON.parse(rawText);
       } catch {
-        const err = new Error('Received malformed identification output. Please try another photograph.');
+        const err = new Error(
+          isHi
+            ? 'पहचान परिणाम सही प्रारूप में प्राप्त नहीं हुआ। कृपया दूसरी फ़ोटो आज़माएँ।'
+            : 'Received malformed identification output. Please try another photograph.'
+        );
         (err as Error & { statusCode?: number }).statusCode = 502;
         throw err;
       }
 
       const validated = RawIdentificationSchema.safeParse(parsedJson);
       if (!validated.success) {
-        const err = new Error('AI output failed safety schema validation. Please try another photograph.');
+        const err = new Error(
+          isHi
+            ? 'AI परिणाम सुरक्षा जाँच में मान्य नहीं हो सका। कृपया दूसरी फ़ोटो आज़माएँ।'
+            : 'AI output failed safety schema validation. Please try another photograph.'
+        );
         (err as Error & { statusCode?: number }).statusCode = 502;
         throw err;
       }
@@ -369,27 +403,44 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
       const enforcedSafety =
         d.medicalSignificanceCategory === 'Medically significant' ||
         d.medicalSignificanceCategory === 'Venomous (non-Big-Four)'
-          ? 'Treat the snake as potentially dangerous. Keep your distance and contact a trained rescuer.'
+          ? isHi
+            ? 'इस साँप को संभावित रूप से खतरनाक मानें। सुरक्षित दूरी बनाए रखें और प्रशिक्षित वन्यजीव रेस्क्यूअर से संपर्क करें।'
+            : 'Treat the snake as potentially dangerous. Keep your distance and contact a trained rescuer.'
           : sanitizeText(d.safetyGuidance, 350) ||
-            'Observe from a safe distance. Never approach, touch, corner, or attempt to capture the snake.';
+            (isHi
+              ? 'सुरक्षित दूरी से देखें। साँप के पास न जाएँ, न छुएँ, न घेरें और न ही पकड़ने की कोशिश करें।'
+              : 'Observe from a safe distance. Never approach, touch, corner, or attempt to capture the snake.');
 
-      const inconclusiveText =
-        'Inconclusive from this photograph — clear species-level traits could not be confirmed.';
+      const inconclusiveText = isHi
+        ? 'इस फ़ोटो से अनिर्णीत — प्रजाति-स्तर की स्पष्ट विशेषताएँ सुनिश्चित नहीं हो सकीं।'
+        : 'Inconclusive from this photograph — clear species-level traits could not be confirmed.';
+
+      const unverifiedLabel = isHi ? 'असत्यापित' : 'Unverified';
+      const notApplicableLabel = 'Not applicable';
 
       return {
-        statusLabel: 'AI-assisted preliminary identification — not an expert-confirmed identification.',
+        statusLabel: isHi
+          ? 'AI-सहायता प्राप्त प्रारंभिक पहचान — यह विशेषज्ञ-पुष्ट पहचान नहीं है।'
+          : 'AI-assisted preliminary identification — not an expert-confirmed identification.',
         modelProvider: `${usedModel}-preliminary`,
         imageClear: d.imageClear,
         containsSnake: d.containsSnake,
         expertVerificationNeeded: true,
         possibleCommonName: d.containsSnake
-          ? sanitizeText(d.possibleCommonName, 120) || 'Uncertain snake species'
-          : 'No snake clearly detected',
+          ? sanitizeText(d.possibleCommonName, 120) ||
+            (isHi ? 'अनिश्चित साँप प्रजाति' : 'Uncertain snake species')
+          : isHi
+            ? 'साँप स्पष्ट रूप से नहीं दिखा'
+            : 'No snake clearly detected',
         scientificName: d.containsSnake
-          ? sanitizeText(d.scientificName, 120) || 'Unverified'
-          : 'Not applicable',
-        family: d.containsSnake ? sanitizeText(d.family, 80) || 'Unverified' : 'Not applicable',
-        genus: d.containsSnake ? sanitizeText(d.genus, 80) || 'Unverified' : 'Not applicable',
+          ? sanitizeText(d.scientificName, 120) || unverifiedLabel
+          : notApplicableLabel,
+        family: d.containsSnake
+          ? sanitizeText(d.family, 80) || unverifiedLabel
+          : notApplicableLabel,
+        genus: d.containsSnake
+          ? sanitizeText(d.genus, 80) || unverifiedLabel
+          : notApplicableLabel,
         confidenceCategory: !d.containsSnake ? 'Unidentifiable' : d.confidenceCategory,
         visualFeatures: d.visualFeatures.map((item) => sanitizeText(item, 180)).filter(Boolean),
         physicalCharacteristics:
@@ -417,12 +468,18 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
         safetyGuidance: enforcedSafety,
         uncertaintyExplanation:
           sanitizeText(d.uncertaintyExplanation, 450) ||
-          'Visual identification from a single photograph cannot confirm species identity with certainty.',
+          (isHi
+            ? 'केवल एक फ़ोटो के आधार पर दृश्य पहचान से प्रजाति की शत-प्रतिशत पुष्टि नहीं की जा सकती।'
+            : 'Visual identification from a single photograph cannot confirm species identity with certainty.'),
         isMedicallySignificantWarning: isUncertainOrMedSig,
       };
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
-        const err = new Error('Identification request timed out. Please check your connection and try again.');
+        const err = new Error(
+          isHi
+            ? 'पहचान अनुरोध का समय समाप्त हो गया। कृपया अपना नेटवर्क जाँचें और फिर प्रयास करें।'
+            : 'Identification request timed out. Please check your connection and try again.'
+        );
         (err as Error & { statusCode?: number }).statusCode = 504;
         throw err;
       }
@@ -434,21 +491,27 @@ export class GeminiPreliminaryClassifier implements SnakeClassifierProvider {
       );
       if (status === 400 || status === 403) {
         const err = new Error(
-          'The AI identification service rejected the API credentials or request. Please verify GEMINI_API_KEY in Settings > Secrets.'
+          isHi
+            ? 'AI पहचान सेवा ने अनुरोध या API क्रेडेंशियल अस्वीकार कर दिए। कृपया Settings > Secrets में GEMINI_API_KEY जाँचें।'
+            : 'The AI identification service rejected the API credentials or request. Please verify GEMINI_API_KEY in Settings > Secrets.'
         );
         (err as Error & { statusCode?: number }).statusCode = status;
         throw err;
       }
       if (status === 429) {
         const err = new Error(
-          'AI identification quota or rate limit was reached. Please wait briefly or check your Gemini API quota in Settings > Secrets.'
+          isHi
+            ? 'AI पहचान की अनुरोध सीमा (quota) पूरी हो गई है। कृपया थोड़ी देर प्रतीक्षा करें या Gemini API कोटा जाँचें।'
+            : 'AI identification quota or rate limit was reached. Please wait briefly or check your Gemini API quota in Settings > Secrets.'
         );
         (err as Error & { statusCode?: number }).statusCode = 429;
         throw err;
       }
       if (status === 503 || status === 502 || status === 500) {
         const err = new Error(
-          'The AI identification service is temporarily overloaded. Please wait a moment and try again, or contact a verified rescuer.'
+          isHi
+            ? 'AI पहचान सेवा अस्थायी रूप से व्यस्त है। कृपया थोड़ी देर बाद फिर प्रयास करें या सत्यापित रेस्क्यूअर से संपर्क करें।'
+            : 'The AI identification service is temporarily overloaded. Please wait a moment and try again, or contact a verified rescuer.'
         );
         (err as Error & { statusCode?: number }).statusCode = 503;
         throw err;

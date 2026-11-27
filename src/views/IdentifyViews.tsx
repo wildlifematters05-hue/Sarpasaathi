@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   Upload,
   WifiOff,
 } from 'lucide-react';
+import { getLocalizedSpecies, localizeHabitat } from '../data/speciesTranslationsHi';
 import type { TranslationDictionary } from '../i18n/translations';
 import type {
   IdentificationResultData,
@@ -19,6 +20,12 @@ import type {
   ScreenRoute,
   SpeciesProfile,
 } from '../types/domain';
+import {
+  attachAndPlayVideoStream,
+  classifyCameraError,
+  requestCameraStreamWithFallback,
+  stopMediaStream,
+} from '../utils/cameraUtils';
 import { captureVideoFrame, compressImageFile, type ProcessedImagePayload } from '../utils/imageUtils';
 
 interface IdentifyFlowProps {
@@ -49,6 +56,7 @@ function formatFileSize(bytes: number): string {
 export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   mode,
   t,
+  language,
   isOnline,
   isSignedIn,
   speciesCatalog,
@@ -64,6 +72,10 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   onSubmitFeedback,
 }) => {
   const [cameraActive, setCameraActive] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraNeedsManualPlay, setCameraNeedsManualPlay] = useState(false);
+  const [cameraSessionId, setCameraSessionId] = useState(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [previewPayload, setPreviewPayload] = useState<ProcessedImagePayload | null>(initialPreview);
   const [isProcessingFile, setIsProcessingFile] = useState(false);
@@ -76,56 +88,168 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraRequestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     setPreviewPayload(initialPreview ?? null);
   }, [initialPreview]);
 
-  const stopCamera = () => {
+  const stopCamera = useCallback(() => {
+    cameraRequestIdRef.current += 1;
+    if (videoRef.current) {
+      try {
+        videoRef.current.pause();
+      } catch {
+        // Ignore pause errors during teardown
+      }
+      videoRef.current.srcObject = null;
+    }
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      stopMediaStream(streamRef.current);
       streamRef.current = null;
     }
-    setCameraActive(false);
-  };
+    if (mountedRef.current) {
+      setCameraActive(false);
+      setCameraReady(false);
+      setCameraStarting(false);
+      setCameraNeedsManualPlay(false);
+    }
+  }, []);
 
   useEffect(() => {
-    return () => stopCamera();
-  }, []);
+    mountedRef.current = true;
+    const handlePageExit = () => {
+      stopCamera();
+    };
+    window.addEventListener('pagehide', handlePageExit);
+    window.addEventListener('beforeunload', handlePageExit);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener('pagehide', handlePageExit);
+      window.removeEventListener('beforeunload', handlePageExit);
+      stopCamera();
+    };
+  }, [stopCamera]);
+
+  useEffect(() => {
+    if (mode !== 'camera' && mode !== 'upload' && (cameraActive || streamRef.current)) {
+      stopCamera();
+    }
+  }, [mode, cameraActive, stopCamera]);
+
+  useEffect(() => {
+    if (!cameraActive || (mode !== 'camera' && mode !== 'upload')) return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return;
+
+    let cancelled = false;
+
+    const videoTracks = typeof stream.getVideoTracks === 'function' ? stream.getVideoTracks() : [];
+    const handleTrackEnded = () => {
+      if (!cancelled && mountedRef.current) {
+        stopCamera();
+      }
+    };
+    videoTracks.forEach((track) => track.addEventListener('ended', handleTrackEnded));
+
+    attachAndPlayVideoStream(video, stream, {
+      isCancelled: () => cancelled || !mountedRef.current,
+    })
+      .then(() => {
+        if (cancelled || !mountedRef.current) return;
+        setCameraStarting(false);
+        setCameraNeedsManualPlay(false);
+        setCameraError(null);
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          setCameraReady(true);
+        }
+      })
+      .catch((err) => {
+        if (cancelled || !mountedRef.current) return;
+        const errName = err instanceof Error ? err.name : '';
+        if (errName === 'NotAllowedError') {
+          setCameraStarting(false);
+          setCameraNeedsManualPlay(true);
+          setCameraError(t.identify.cameraAutoplayBlocked);
+        } else {
+          stopCamera();
+          setCameraError(t.identify.cameraHardwareError);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      videoTracks.forEach((track) => track.removeEventListener('ended', handleTrackEnded));
+    };
+  }, [cameraActive, cameraSessionId, mode, stopCamera, t.identify.cameraAutoplayBlocked, t.identify.cameraHardwareError]);
 
   const handleRequestCamera = async () => {
     setCameraError(null);
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Camera API is not supported in this browser. Please use gallery upload below.');
+    onClearIdentifyError?.();
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      setCameraError(t.identify.cameraHttpsRequired);
       return;
     }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setCameraError(t.identify.cameraNotSupported);
+      return;
+    }
+
+    stopCamera();
+    const requestId = ++cameraRequestIdRef.current;
+    setCameraStarting(true);
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      setCameraActive(true);
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      });
-    } catch {
-      setCameraError(
-        'Camera permission was denied or unavailable. You can still upload an existing photograph from your device.'
+      const stream = await requestCameraStreamWithFallback((constraints) =>
+        navigator.mediaDevices.getUserMedia(constraints)
       );
+      if (requestId !== cameraRequestIdRef.current || !mountedRef.current) {
+        stopMediaStream(stream);
+        return;
+      }
+      streamRef.current = stream;
+      setCameraReady(false);
+      setCameraNeedsManualPlay(false);
+      setCameraSessionId((prev) => prev + 1);
+      setCameraActive(true);
+    } catch (err) {
+      if (requestId !== cameraRequestIdRef.current || !mountedRef.current) return;
+      setCameraStarting(false);
+      setCameraActive(false);
+      const kind = classifyCameraError(err);
+      if (kind === 'permission_denied') {
+        setCameraError(t.identify.cameraPermissionDenied);
+      } else if (kind === 'not_found') {
+        setCameraError(t.identify.cameraNotFound);
+      } else {
+        setCameraError(t.identify.cameraHardwareError);
+      }
+    }
+  };
+
+  const handleManualResumePlay = async () => {
+    if (!videoRef.current) return;
+    try {
+      await videoRef.current.play();
+      setCameraNeedsManualPlay(false);
+      setCameraReady(true);
+      setCameraError(null);
+    } catch {
+      setCameraError(t.identify.cameraHardwareError);
     }
   };
 
   const handleCapturePhoto = () => {
-    if (!videoRef.current) return;
+    if (!videoRef.current || !cameraReady) return;
     try {
-      const captured = captureVideoFrame(videoRef.current);
+      const captured = captureVideoFrame(videoRef.current, language);
       setPreviewPayload(captured);
+      onPreviewChange?.(captured);
       stopCamera();
     } catch (err) {
-      setCameraError(err instanceof Error ? err.message : 'Failed to capture frame.');
+      setCameraError(err instanceof Error ? err.message : t.identify.captureFrameFailed);
     }
   };
 
@@ -136,12 +260,12 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
     if (!file) return;
     setIsProcessingFile(true);
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = await compressImageFile(file, language);
       setPreviewPayload(compressed);
       onPreviewChange?.(compressed);
       stopCamera();
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Unable to process selected image.');
+      setUploadError(err instanceof Error ? err.message : t.identify.unableProcessImage);
     } finally {
       setIsProcessingFile(false);
       // Reset input so users on iPhone/Android can re-select the same file or retry after an error
@@ -169,6 +293,9 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   }
 
   if (mode === 'alternatives' && currentResult) {
+    const localizedConfidence =
+      t.identify.confidenceLabels[currentResult.confidenceCategory] ??
+      currentResult.confidenceCategory;
     return (
       <div className="max-w-3xl mx-auto space-y-6">
         <button
@@ -177,25 +304,23 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Identification Summary</span>
+          <span>{t.identify.backToSummary}</span>
         </button>
 
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
           <p className="text-xs font-medium text-[#B69A55]">{t.identify.preliminaryLabel}</p>
           <h2 className="font-editorial text-2xl font-semibold text-[#103426]">
-            Identification Uncertainty &amp; Look-Alike Alternatives
+            {t.identify.uncertaintyAlternativesTitle}
           </h2>
           <p className="text-sm text-[#252C28]/80 leading-relaxed">
-            Confidence level: <strong>{currentResult.confidenceCategory}</strong>.{' '}
+            {t.identify.confidenceLevelPrefix} <strong>{localizedConfidence}</strong>.{' '}
             {currentResult.uncertaintyExplanation}
           </p>
 
           <div className="pt-2 space-y-3">
-            <h3 className="text-sm font-semibold text-[#103426]">Possible Alternative Species</h3>
+            <h3 className="text-sm font-semibold text-[#103426]">{t.identify.possibleAlternativesTitle}</h3>
             {currentResult.alternatives.length === 0 ? (
-              <p className="text-sm text-[#252C28]/70">
-                No specific alternative candidates were listed. Treat the animal cautiously from a distance.
-              </p>
+              <p className="text-sm text-[#252C28]/70">{t.identify.noAlternativesNote}</p>
             ) : (
               <div className="space-y-3">
                 {currentResult.alternatives.map((alt, idx) => {
@@ -222,7 +347,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                           onClick={() => onOpenSpecies(matched)}
                           className="text-xs font-semibold text-[#174B35] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          View Verified Profile
+                          {t.identify.viewVerifiedProfile}
                         </button>
                       )}
                     </div>
@@ -237,16 +362,25 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
   }
 
   if (mode === 'results' && currentResult) {
-    const matchedSpecies = speciesCatalog.find(
+    const matchedSpeciesRaw = speciesCatalog.find(
       (s) =>
         s.id === currentResult.matchedSpeciesId ||
         s.scientificName.toLowerCase() === currentResult.scientificName.toLowerCase()
     );
+    const matchedSpecies = matchedSpeciesRaw
+      ? getLocalizedSpecies(matchedSpeciesRaw, language)
+      : undefined;
     const isUncertain =
       !currentResult.containsSnake ||
       !currentResult.imageClear ||
       currentResult.confidenceCategory === 'Low confidence' ||
       currentResult.confidenceCategory === 'Unidentifiable';
+    const localizedConfidence =
+      t.identify.confidenceLabels[currentResult.confidenceCategory] ??
+      currentResult.confidenceCategory;
+    const localizedMedicalStatus =
+      t.identify.medicalLabels[currentResult.medicalSignificanceCategory] ??
+      currentResult.medicalSignificanceCategory;
 
     return (
       <div className="max-w-4xl mx-auto space-y-6">
@@ -266,7 +400,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             <span>{t.identify.tryAnotherPhoto}</span>
           </button>
           <span className="text-xs font-medium text-[#252C28]/70">
-            Model: {currentResult.modelProvider}
+            {t.identify.modelPrefix} {currentResult.modelProvider}
           </span>
         </div>
 
@@ -275,9 +409,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
           <Info className="h-5 w-5 text-[#174B35] shrink-0 mt-0.5" />
           <div className="text-sm text-[#103426]">
             <p className="font-semibold">{t.identify.preliminaryLabel}</p>
-            <p className="mt-0.5 text-xs text-[#252C28]/80">
-              AI preliminary suggestions are clearly separated from verified scientific database records below.
-            </p>
+            <p className="mt-0.5 text-xs text-[#252C28]/80">{t.identify.aiVsVerifiedNote}</p>
           </div>
         </div>
 
@@ -353,7 +485,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
               />
             ) : (
               <div className="h-64 flex items-center justify-center bg-[#F6F3E9] text-sm text-[#252C28]/60">
-                No image preview
+                {t.identify.noImagePreview}
               </div>
             )}
           </div>
@@ -362,19 +494,23 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             {/* 1. Common Name & 2. Scientific Name */}
             <div>
               <p className="text-xs font-medium text-[#B69A55]">
-                Common Name · Preliminary Suggestion
+                {t.identify.commonNameBadge}
               </p>
               <h2 className="mt-1 font-editorial text-2xl sm:text-3xl font-semibold text-[#103426]">
                 {currentResult.possibleCommonName}
               </h2>
               <p className="mt-1 text-sm text-[#252C28]/80">
-                <span className="font-medium text-[#252C28]/65">Scientific name: </span>
-                <span className="italic font-semibold text-[#103426]">{currentResult.scientificName}</span>
+                <span className="font-medium text-[#252C28]/65">{t.identify.scientificNameLabel} </span>
+                <span className="italic font-semibold text-[#103426]">
+                  {currentResult.scientificName === 'Not applicable' && language === 'hi'
+                    ? 'लागू नहीं'
+                    : currentResult.scientificName}
+                </span>
                 {currentResult.family && currentResult.family !== 'Not applicable'
-                  ? ` · Family: ${currentResult.family}`
+                  ? ` · ${t.identify.familyLabel} ${currentResult.family}`
                   : ''}
                 {currentResult.genus && currentResult.genus !== 'Not applicable'
-                  ? ` · Genus: ${currentResult.genus}`
+                  ? ` · ${t.identify.genusLabel} ${currentResult.genus}`
                   : ''}
               </p>
             </div>
@@ -382,7 +518,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             {/* 3. Possible Identification & Uncertainty + 4. Venomous / Non-Venomous Status */}
             <div className="border-t border-[#252C28]/10 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl bg-[#F6F3E9] p-3.5 border border-[#252C28]/10">
-                <p className="text-xs font-medium text-[#252C28]/65">Venomous / Non-Venomous Status</p>
+                <p className="text-xs font-medium text-[#252C28]/65">{t.identify.venomStatusLabel}</p>
                 <p
                   className={`mt-1 font-semibold ${
                     currentResult.medicalSignificanceCategory === 'Medically significant' ||
@@ -393,23 +529,23 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                       : 'text-amber-900'
                   }`}
                 >
-                  {currentResult.medicalSignificanceCategory}
+                  {localizedMedicalStatus}
                 </p>
               </div>
               <div className="rounded-xl bg-[#F6F3E9] p-3.5 border border-[#252C28]/10">
-                <p className="text-xs font-medium text-[#252C28]/65">Possible Identification &amp; Uncertainty</p>
-                <p className="mt-1 font-semibold text-[#103426]">{currentResult.confidenceCategory}</p>
+                <p className="text-xs font-medium text-[#252C28]/65">{t.identify.possibleIdUncertaintyLabel}</p>
+                <p className="mt-1 font-semibold text-[#103426]">{localizedConfidence}</p>
               </div>
             </div>
 
             <div className="text-sm text-[#252C28]/85 leading-relaxed">
-              <p className="text-xs font-semibold text-[#103426]">Uncertainty Assessment</p>
+              <p className="text-xs font-semibold text-[#103426]">{t.identify.uncertaintyAssessmentLabel}</p>
               <p className="mt-1">{currentResult.uncertaintyExplanation}</p>
             </div>
 
             {/* 8. Safety Precautions */}
             <div className="rounded-xl bg-[#F6F3E9] p-4 border border-[#252C28]/10 text-sm text-[#252C28]">
-              <p className="font-semibold text-[#103426]">Safety Precautions</p>
+              <p className="font-semibold text-[#103426]">{t.identify.safetyPrecautionsLabel}</p>
               <p className="mt-1 text-[#252C28]/85 leading-relaxed">{currentResult.safetyGuidance}</p>
             </div>
 
@@ -419,7 +555,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                 onClick={() => onNavigate('identify_alternatives')}
                 className="w-full sm:w-auto rounded-xl border border-[#174B35]/30 px-4 py-2.5 text-xs font-medium text-[#174B35] hover:bg-[#DCE7DA]/40 cursor-pointer text-center"
               >
-                View Alternatives &amp; Uncertainty ({currentResult.alternatives.length})
+                {t.identify.viewAlternativesBtn} ({currentResult.alternatives.length})
               </button>
               <button
                 type="button"
@@ -435,19 +571,19 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
         {/* 5. Physical Characteristics, 6. Habitat & Distribution, 7. Diet & Behaviour */}
         <div className="rounded-2xl bg-white p-5 sm:p-6 border border-[#252C28]/10 space-y-5">
           <div className="border-b border-[#252C28]/10 pb-3">
-            <p className="text-xs font-medium text-[#B69A55]">Detailed Species Profile Notes (AI Preliminary)</p>
+            <p className="text-xs font-medium text-[#B69A55]">{t.identify.detailedNotesBadge}</p>
             <h3 className="font-editorial text-xl font-semibold text-[#103426]">
-              Morphology, Distribution &amp; Ecology
+              {t.identify.morphologyHeading}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             <div className="rounded-xl bg-[#F6F3E9]/70 p-4 border border-[#252C28]/10 space-y-2">
-              <p className="text-xs font-semibold text-[#103426]">Physical Characteristics</p>
+              <p className="text-xs font-semibold text-[#103426]">{t.identify.physicalCharacteristicsLabel}</p>
               <p className="text-[#252C28]/85 leading-relaxed">
                 {currentResult.physicalCharacteristics ||
                   matchedSpecies?.identificationCharacteristics ||
-                  'Inconclusive from this photograph — clear species-level traits could not be confirmed.'}
+                  t.identify.inconclusivePhysical}
               </p>
               {currentResult.visualFeatures.length > 0 && (
                 <ul className="pt-1 list-disc list-inside text-xs text-[#252C28]/80 space-y-1">
@@ -459,34 +595,34 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             </div>
 
             <div className="rounded-xl bg-[#F6F3E9]/70 p-4 border border-[#252C28]/10 space-y-2">
-              <p className="text-xs font-semibold text-[#103426]">Habitat &amp; Geographical Distribution</p>
+              <p className="text-xs font-semibold text-[#103426]">{t.identify.habitatDistributionLabel}</p>
               <p className="text-[#252C28]/85 leading-relaxed">
                 {currentResult.habitatAndDistribution ||
                   (matchedSpecies
-                    ? `${matchedSpecies.distribution} Habitats: ${matchedSpecies.habitats.join(', ')}.`
-                    : 'Inconclusive from this photograph — distribution could not be confirmed.')}
+                    ? `${matchedSpecies.distribution} ${matchedSpecies.habitats.map((h) => localizeHabitat(h, language)).join(', ')}.`
+                    : t.identify.inconclusiveHabitat)}
               </p>
             </div>
 
             <div className="rounded-xl bg-[#F6F3E9]/70 p-4 border border-[#252C28]/10 space-y-2">
-              <p className="text-xs font-semibold text-[#103426]">Diet &amp; Behaviour</p>
+              <p className="text-xs font-semibold text-[#103426]">{t.identify.dietBehaviourLabel}</p>
               <p className="text-[#252C28]/85 leading-relaxed">
                 {currentResult.dietAndBehaviour ||
                   (matchedSpecies
-                    ? `Diet: ${matchedSpecies.diet} Behaviour: ${matchedSpecies.behaviour}`
-                    : 'Inconclusive from this photograph — diet and behaviour could not be confirmed.')}
+                    ? `${matchedSpecies.diet} ${matchedSpecies.behaviour}`
+                    : t.identify.inconclusiveDiet)}
               </p>
             </div>
           </div>
         </div>
 
         {/* Matched Verified Database Reference */}
-        {matchedSpecies && (
+        {matchedSpecies && matchedSpeciesRaw && (
           <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252C28]/10 pb-3">
               <div>
                 <p className="text-xs font-medium text-[#174B35]">
-                  Verified Scientific Database Reference (Matched by Binomial Name)
+                  {t.identify.verifiedDbMatchBadge}
                 </p>
                 <h3 className="font-editorial text-xl font-semibold text-[#103426]">
                   {matchedSpecies.commonName} ({matchedSpecies.hindiName})
@@ -494,25 +630,25 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenSpecies(matchedSpecies)}
+                onClick={() => onOpenSpecies(matchedSpeciesRaw)}
                 className="rounded-xl bg-[#DCE7DA] px-4 py-2 text-xs font-semibold text-[#103426] hover:bg-[#DCE7DA]/80 cursor-pointer"
               >
-                Open Full 20-Point Species Profile
+                {t.identify.openFullProfile}
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-xs font-semibold text-[#103426]">Distribution in India</p>
+                <p className="text-xs font-semibold text-[#103426]">{t.identify.distributionInIndiaLabel}</p>
                 <p className="mt-1 text-[#252C28]/80">{matchedSpecies.distribution}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-[#103426]">Habitat &amp; Behaviour</p>
+                <p className="text-xs font-semibold text-[#103426]">{t.identify.habitatBehaviourLabel}</p>
                 <p className="mt-1 text-[#252C28]/80">
                   {matchedSpecies.habitats.join(', ')}. {matchedSpecies.behaviour}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-[#103426]">Similar-Looking Species</p>
+                <p className="text-xs font-semibold text-[#103426]">{t.identify.similarSpeciesLabel}</p>
                 <p className="mt-1 text-[#252C28]/80">
                   {matchedSpecies.similarLookingSpecies.join(', ')}
                 </p>
@@ -528,7 +664,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             {feedbackSent ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#174B35]">
                 <CheckCircle2 className="h-4 w-4" />
-                Thank you. Feedback logged for review (not treated as species confirmation).
+                {t.identify.feedbackLogged}
               </span>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
@@ -540,12 +676,12 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                       await onSubmitFeedback(true, 'Marked preliminary identification helpful.');
                       setFeedbackSent(true);
                     } catch (err) {
-                      setFeedbackError(err instanceof Error ? err.message : 'Sign in to submit feedback.');
+                      setFeedbackError(err instanceof Error ? err.message : t.identify.signInToFeedback);
                     }
                   }}
                   className="rounded-lg border border-[#174B35]/30 px-3 py-1.5 text-xs font-medium text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer"
                 >
-                  Yes, Helpful
+                  {t.identify.yesHelpful}
                 </button>
                 <button
                   type="button"
@@ -560,9 +696,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
           </div>
 
           {!isSignedIn && (
-            <p className="text-xs text-[#252C28]/65">
-              Sign in with Google from your Profile to save identification history and submit feedback.
-            </p>
+            <p className="text-xs text-[#252C28]/65">{t.identify.signInPrompt}</p>
           )}
           {feedbackError && <p className="text-xs text-red-700">{feedbackError}</p>}
 
@@ -572,7 +706,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                 value={reportComment}
                 onChange={(e) => setReportComment(e.target.value)}
                 rows={2}
-                placeholder="Describe why this preliminary match looked inaccurate (location, markings, etc.)"
+                placeholder={t.identify.reportPlaceholder}
                 className="w-full rounded-xl border border-[#252C28]/20 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#174B35]"
               />
               <button
@@ -584,12 +718,12 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
                     setFeedbackSent(true);
                     setShowReportForm(false);
                   } catch (err) {
-                    setFeedbackError(err instanceof Error ? err.message : 'Unable to send report.');
+                    setFeedbackError(err instanceof Error ? err.message : t.identify.unableSendReport);
                   }
                 }}
                 className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-medium text-white hover:bg-[#103426] cursor-pointer"
               >
-                Submit Feedback for Admin Review
+                {t.identify.submitReportBtn}
               </button>
             </div>
           )}
@@ -634,7 +768,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
         <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 flex items-start gap-3 text-sm text-amber-950">
           <WifiOff className="h-5 w-5 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold">Offline — AI Identification Unavailable</p>
+            <p className="font-semibold">{t.identify.offlineTitle}</p>
             <p className="mt-1 text-xs">{t.common.onlineRequired}</p>
           </div>
         </div>
@@ -645,11 +779,18 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
         <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3">
           <button
             type="button"
+            disabled={cameraStarting && !cameraActive}
             onClick={cameraActive ? stopCamera : handleRequestCamera}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#174B35] px-5 py-3 text-sm font-medium text-white hover:bg-[#103426] transition-colors cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#174B35] px-5 py-3 text-sm font-medium text-white hover:bg-[#103426] disabled:opacity-60 transition-colors cursor-pointer"
           >
             <Camera className="h-4 w-4" />
-            <span>{cameraActive ? 'Close Camera' : t.identify.openCamera}</span>
+            <span>
+              {cameraActive
+                ? t.identify.closeCamera
+                : cameraStarting
+                ? t.identify.cameraStarting
+                : t.identify.openCamera}
+            </span>
           </button>
 
           <button
@@ -659,7 +800,7 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#DCE7DA] px-5 py-3 text-sm font-medium text-[#103426] hover:bg-[#DCE7DA]/80 disabled:opacity-60 transition-colors cursor-pointer"
           >
             <Upload className="h-4 w-4" />
-            <span>{isProcessingFile ? 'Preparing image...' : t.identify.uploadGallery}</span>
+            <span>{isProcessingFile ? t.identify.preparingImage : t.identify.uploadGallery}</span>
           </button>
 
           <input
@@ -671,12 +812,10 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
           />
         </div>
 
-        <p className="text-xs text-[#252C28]/65">
-          Accepted formats: JPEG, PNG, WebP (and HEIC/HEIF where supported by your browser; automatically resized up to 5 MB). Photographs are analyzed via our secure server endpoint and are not retained permanently unless you choose to save a sighting.
-        </p>
+        <p className="text-xs text-[#252C28]/65">{t.identify.acceptedFormatsNote}</p>
 
         {cameraError && (
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+          <div role="alert" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
             {cameraError}
           </div>
         )}
@@ -691,14 +830,59 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
         {/* Active Camera Preview */}
         {cameraActive && (
           <div className="space-y-3">
-            <div className="rounded-2xl overflow-hidden bg-black border border-[#252C28]/15">
+            <div className="relative rounded-2xl overflow-hidden bg-black border border-[#252C28]/15 aspect-[4/3] sm:aspect-video max-h-[26rem] flex items-center justify-center">
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className="w-full max-h-96 object-contain mx-auto"
+                onLoadedMetadata={() => {
+                  if (videoRef.current && videoRef.current.videoWidth > 0) {
+                    setCameraReady(true);
+                    setCameraStarting(false);
+                    setCameraNeedsManualPlay(false);
+                  }
+                }}
+                onLoadedData={() => {
+                  if (videoRef.current && videoRef.current.videoWidth > 0) {
+                    setCameraReady(true);
+                    setCameraStarting(false);
+                    setCameraNeedsManualPlay(false);
+                  }
+                }}
+                onPlaying={() => {
+                  if (videoRef.current && videoRef.current.videoWidth > 0) {
+                    setCameraReady(true);
+                    setCameraStarting(false);
+                    setCameraNeedsManualPlay(false);
+                  }
+                }}
+                onResize={() => {
+                  if (videoRef.current && videoRef.current.videoWidth > 0) {
+                    setCameraReady(true);
+                    setCameraStarting(false);
+                    setCameraNeedsManualPlay(false);
+                  }
+                }}
+                className="block w-full h-full object-contain bg-black"
               />
+              {!cameraReady && !cameraNeedsManualPlay && (
+                <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center gap-2 text-white text-xs sm:text-sm p-4 text-center">
+                  <RefreshCw className="h-6 w-6 animate-spin text-[#B69A55]" />
+                  <span>{t.identify.cameraStarting}</span>
+                </div>
+              )}
+              {cameraNeedsManualPlay && (
+                <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                  <button
+                    type="button"
+                    onClick={handleManualResumePlay}
+                    className="rounded-xl bg-[#B69A55] px-5 py-2.5 text-sm font-semibold text-[#103426] hover:bg-[#c9ad68] cursor-pointer"
+                  >
+                    {t.identify.cameraTapToPlay}
+                  </button>
+                </div>
+              )}
             </div>
             <div className="flex justify-end gap-3">
               <button
@@ -710,11 +894,12 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
               </button>
               <button
                 type="button"
+                disabled={!cameraReady}
                 onClick={handleCapturePhoto}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#174B35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#103426] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#174B35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#103426] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Camera className="h-4 w-4" />
-                <span>Capture Photograph</span>
+                <span>{t.identify.capturePhoto}</span>
               </button>
             </div>
           </div>
@@ -726,12 +911,12 @@ export const IdentifyViews: React.FC<IdentifyFlowProps> = ({
             <div className="rounded-2xl overflow-hidden border border-[#252C28]/15 bg-[#F6F3E9]">
               <img
                 src={previewPayload.dataUrl}
-                alt="Selected snake photograph preview"
+                alt={t.identify.capturedPhotoLabel}
                 className="w-full max-h-96 object-contain mx-auto"
               />
               <div className="px-4 py-2.5 border-t border-[#252C28]/10 bg-white/80 flex flex-wrap items-center justify-between gap-2 text-xs text-[#252C28]/70">
                 <span className="truncate max-w-xs">
-                  {previewPayload.fileName ? previewPayload.fileName : 'Captured photograph'}
+                  {previewPayload.fileName ? previewPayload.fileName : t.identify.capturedPhotoLabel}
                 </span>
                 <span>
                   JPEG · {formatFileSize(previewPayload.sizeBytes)}

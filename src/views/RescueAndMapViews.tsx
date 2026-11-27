@@ -21,13 +21,16 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { LeafletMapView } from '../components/LeafletMapView';
+import { NearbyHospitalSearch } from '../components/NearbyHospitalSearch';
+import { localizeDemoSighting } from '../data/demoRecords';
 import {
-  OFFICIAL_RESCUE_CONTACTS,
+  getLocalizedRescueContacts,
   type OfficialRescueContact,
 } from '../data/rescueHelplines';
 import type { TranslationDictionary } from '../i18n/translations';
 import type {
   HospitalRecord,
+  LanguageCode,
   RescueCaseRecord,
   RescueRequestRecord,
   RescuerApplicationRecord,
@@ -46,6 +49,7 @@ interface RescueViewsProps {
     | 'rescuer_apply'
     | 'rescuer_portal';
   t: TranslationDictionary;
+  language: LanguageCode;
   isOnline: boolean;
   isSignedIn: boolean;
   showDemoData: boolean;
@@ -87,6 +91,7 @@ interface RescueViewsProps {
 export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
   view,
   t,
+  language,
   isOnline,
   isSignedIn,
   showDemoData,
@@ -183,9 +188,14 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     });
   }, [rescuers, searchQuery]);
 
+  const verifiedHospitals = useMemo(
+    () => hospitals.filter((h) => !h.isDemo && h.verificationStatus === 'verified'),
+    [hospitals]
+  );
+
   const filteredHospitals = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return hospitals.filter((h) => {
+    return verifiedHospitals.filter((h) => {
       if (!q) return true;
       return (
         h.name.toLowerCase().includes(q) ||
@@ -194,11 +204,16 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         h.state.toLowerCase().includes(q)
       );
     });
-  }, [hospitals, searchQuery]);
+  }, [verifiedHospitals, searchQuery]);
+
+  const localizedHelplines = useMemo(
+    () => getLocalizedRescueContacts(language),
+    [language]
+  );
 
   const filteredHelplines = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return OFFICIAL_RESCUE_CONTACTS.filter((contact) => {
+    return localizedHelplines.filter((contact) => {
       if (rescueFilter !== 'all' && contact.group !== rescueFilter) return false;
       if (!q) return true;
       return (
@@ -209,7 +224,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         contact.numbers.some((n) => n.displayNumber.toLowerCase().includes(q))
       );
     });
-  }, [searchQuery, rescueFilter]);
+  }, [localizedHelplines, searchQuery, rescueFilter]);
 
   const governmentHelplines = useMemo(
     () => filteredHelplines.filter((c) => c.group === 'government_helpline'),
@@ -221,18 +236,21 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     [filteredHelplines]
   );
 
+  const localizedSightings = useMemo(
+    () => approvedSightings.map((s) => localizeDemoSighting(s, language)),
+    [approvedSightings, language]
+  );
+
   const DemoBanner = () => (
     <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="flex items-start gap-2.5 text-xs text-amber-950">
         <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-800" />
         <div>
           <p className="font-semibold">
-            {showDemoData ? t.common.demoNoticeTitle : 'Showing Live Verified Records Only'}
+            {showDemoData ? t.common.demoNoticeTitle : t.rescue.liveVerifiedOnlyTitle}
           </p>
           <p className="mt-0.5">
-            {showDemoData
-              ? t.common.demoNoticeBody
-              : 'Only administrator-verified public directory entries are displayed. Sample demo records are hidden.'}
+            {showDemoData ? t.common.demoNoticeBody : t.rescue.liveVerifiedOnlyBody}
           </p>
         </div>
       </div>
@@ -241,7 +259,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         onClick={() => onToggleDemoData(!showDemoData)}
         className="rounded-xl border border-amber-400 bg-white px-3.5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 whitespace-nowrap shrink-0 cursor-pointer"
       >
-        {showDemoData ? 'Hide Demo Samples' : 'Preview Demo Samples'}
+        {showDemoData ? t.rescue.hideDemoSamples : t.rescue.previewDemoSamples}
       </button>
     </div>
   );
@@ -249,10 +267,8 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
   const LocationConsentBar = () => (
     <div className="rounded-2xl bg-white p-4 border border-[#252C28]/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div className="text-xs text-[#252C28]/80 space-y-0.5">
-        <p className="font-semibold text-[#103426]">Voluntary Location Access</p>
-        <p>
-          Location is optional and only used in your browser to centre the map near you. Search by city, district, state, or PIN code works without sharing location.
-        </p>
+        <p className="font-semibold text-[#103426]">{t.rescue.voluntaryLocationTitle}</p>
+        <p>{t.rescue.voluntaryLocationBody}</p>
         {locationStatus && <p className="text-[#174B35] font-medium">{locationStatus}</p>}
       </div>
       <button
@@ -261,7 +277,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         className="inline-flex items-center gap-2 rounded-xl bg-[#DCE7DA] px-4 py-2.5 text-xs font-semibold text-[#103426] hover:bg-[#DCE7DA]/80 whitespace-nowrap shrink-0 cursor-pointer"
       >
         <LocateFixed className="h-4 w-4" />
-        <span>{userLocation ? 'Update My Location' : 'Share Approximate Location'}</span>
+        <span>{userLocation ? t.rescue.updateLocationBtn : t.rescue.shareLocationBtn}</span>
       </button>
     </div>
   );
@@ -276,12 +292,12 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Rescuer Directory</span>
+          <span>{t.rescue.backToDirectory}</span>
         </button>
 
         {selectedRescuer.isDemo && (
           <div className="rounded-2xl bg-amber-100 border border-amber-300 p-4 text-xs text-amber-950 font-semibold">
-            DEMO DATA — This is a sample placeholder record for development testing, not a real person or live phone number.
+            {t.rescue.demoBannerFull}
           </div>
         )}
 
@@ -289,8 +305,8 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-semibold text-[#174B35]">
-                {selectedRescuer.isDemo ? 'DEMO SAMPLE RECORD' : 'Verified Wildlife Rescuer'} ·{' '}
-                {selectedRescuer.availability.toUpperCase()}
+                {selectedRescuer.isDemo ? t.rescue.demoSampleRecord : t.rescue.verifiedRescuerLabel} ·{' '}
+                {t.rescue.availabilityLabels[selectedRescuer.availability] || selectedRescuer.availability}
               </p>
               <h1 className="mt-1 font-editorial text-3xl font-semibold text-[#103426]">
                 {selectedRescuer.name}
@@ -310,7 +326,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 </a>
               ) : (
                 <span className="inline-flex items-center gap-2 rounded-xl bg-amber-100 px-4 py-2.5 text-xs font-semibold text-amber-950">
-                  Demo Number: {selectedRescuer.phone}
+                  {t.rescue.demoNumberPrefix} {selectedRescuer.phone}
                 </span>
               )}
               <a
@@ -327,25 +343,25 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
 
           <dl className="divide-y divide-[#252C28]/10 text-sm">
             <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <dt className="font-semibold text-[#103426]">Service Area</dt>
+              <dt className="font-semibold text-[#103426]">{t.rescue.serviceAreaLabel}</dt>
               <dd className="sm:col-span-2 text-[#252C28]/85">{selectedRescuer.serviceArea}</dd>
             </div>
             <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <dt className="font-semibold text-[#103426]">Contact Number</dt>
+              <dt className="font-semibold text-[#103426]">{t.rescue.contactNumberLabel}</dt>
               <dd className="sm:col-span-2 text-[#252C28]/85 tabular-nums">{selectedRescuer.phone}</dd>
             </div>
             <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <dt className="font-semibold text-[#103426]">Experience &amp; Qualifications</dt>
+              <dt className="font-semibold text-[#103426]">{t.rescue.expQualLabel}</dt>
               <dd className="sm:col-span-2 text-[#252C28]/85">
-                {selectedRescuer.experienceYears} years · {selectedRescuer.qualifications}
+                {selectedRescuer.experienceYears} {t.rescue.yearsSuffix} · {selectedRescuer.qualifications}
               </dd>
             </div>
             <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <dt className="font-semibold text-[#103426]">Languages Spoken</dt>
+              <dt className="font-semibold text-[#103426]">{t.rescue.languagesSpokenLabel}</dt>
               <dd className="sm:col-span-2 text-[#252C28]/85">{selectedRescuer.languages.join(', ')}</dd>
             </div>
             <div className="py-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <dt className="font-semibold text-[#103426]">Last Verification Date</dt>
+              <dt className="font-semibold text-[#103426]">{t.rescue.lastVerifyDateLabel}</dt>
               <dd className="sm:col-span-2 text-[#252C28]/85">{selectedRescuer.lastVerifiedDate}</dd>
             </div>
           </dl>
@@ -354,11 +370,11 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           <div className="border-t border-[#252C28]/10 pt-4 space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#103426]">
               <Flag className="h-4 w-4" />
-              <span>Report Incorrect or Outdated Contact Details</span>
+              <span>{t.rescue.reportOutdatedTitle}</span>
             </div>
             {reportSubmitted ? (
               <p className="text-xs text-[#174B35] font-medium">
-                Report submitted to administrators for review.
+                {t.rescue.reportSubmittedNote}
               </p>
             ) : (
               <div className="flex flex-col sm:flex-row gap-2">
@@ -366,7 +382,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                   type="text"
                   value={reportText}
                   onChange={(e) => setReportText(e.target.value)}
-                  placeholder="Describe what needs correction..."
+                  placeholder={t.rescue.reportPlaceholder}
                   className="flex-1 rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                 />
                 <button
@@ -382,7 +398,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                   }}
                   className="rounded-xl bg-[#252C28] px-4 py-2 text-xs font-medium text-white hover:bg-black cursor-pointer"
                 >
-                  {isSignedIn ? 'Submit Report' : 'Sign in to Report'}
+                  {isSignedIn ? t.rescue.submitReportBtn : t.rescue.signInToReportBtn}
                 </button>
               </div>
             )}
@@ -392,15 +408,15 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     );
   }
 
-  // Screen 14: Hospital Search
+  // Screen 14: Nearby Hospitals Search (Google Maps)
   if (view === 'hospital_search') {
     return (
-      <div className="space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-red-800">Medical Directory · Verified Sources Only</p>
+            <p className="text-xs font-medium text-red-800">{t.rescue.hospitalBadge}</p>
             <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-              Hospital &amp; Snakebite Care Search
+              {t.rescue.hospitalTitle}
             </h1>
           </div>
           <button
@@ -408,71 +424,68 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
             onClick={() => onNavigate('emergency')}
             className="rounded-xl bg-red-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-red-800 cursor-pointer"
           >
-            Back to Emergency First Aid
+            {t.rescue.backToEmergency}
           </button>
         </div>
 
-        <DemoBanner />
-        <LocationConsentBar />
+        <NearbyHospitalSearch t={t.hospitalSearch} initialLocation={userLocation} />
 
-        <div className="relative">
-          <Search className="h-4 w-4 text-[#252C28]/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search hospital by city, district, or state..."
-            className="w-full rounded-xl border border-[#252C28]/15 bg-white pl-10 pr-4 py-3 text-sm"
-          />
-        </div>
+        {verifiedHospitals.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="font-editorial text-xl font-semibold text-[#103426]">
+              {t.hospitalSearch.verifiedDirectoryHeading}
+            </h2>
+            <div className="relative">
+              <Search className="h-4 w-4 text-[#252C28]/45 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.rescue.hospitalSearchPlaceholder}
+                className="w-full rounded-xl border border-[#252C28]/15 bg-white pl-10 pr-4 py-3 text-sm"
+              />
+            </div>
 
-        {isOnline ? (
-          <LeafletMapView rescuers={[]} hospitals={filteredHospitals} userLocation={userLocation} heightClass="h-72" />
-        ) : (
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-950 flex items-center gap-2">
-            <WifiOff className="h-4 w-4" />
-            <span>{t.common.onlineRequired}</span>
-          </div>
-        )}
-
-        {filteredHospitals.length === 0 ? (
-          <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center space-y-2">
-            <Hospital className="h-8 w-8 text-[#252C28]/40 mx-auto" />
-            <p className="font-semibold text-[#103426]">No verified live hospital records match this search yet.</p>
-            <p className="text-xs text-[#252C28]/75 max-w-md mx-auto">
-              In a snakebite emergency, call 112 / 108 immediately or proceed directly to the nearest District Hospital or Medical College Emergency Department.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredHospitals.map((h) => (
-              <div key={h.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-red-800">
-                      {h.isDemo ? 'DEMO DATA — Sample Placeholder' : 'Verified Hospital Record'}
-                    </p>
-                    <h3 className="font-editorial text-lg font-semibold text-[#103426]">{h.name}</h3>
-                    <p className="text-xs text-[#252C28]/75">
-                      {h.city}, {h.state}
-                    </p>
-                  </div>
-                </div>
-                <p className="text-xs text-[#252C28]/80">{h.capabilitiesNote}</p>
-                <p className="text-xs text-[#252C28]/60">Source: {h.source}</p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <a
-                    href={`https://www.openstreetmap.org/directions?to=${h.lat},${h.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103426]"
-                  >
-                    <MapPin className="h-3.5 w-3.5" />
-                    <span>{t.common.openMaps}</span>
-                  </a>
-                </div>
+            {filteredHospitals.length === 0 ? (
+              <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 text-center space-y-2">
+                <Hospital className="h-7 w-7 text-[#252C28]/40 mx-auto" />
+                <p className="font-semibold text-[#103426] text-sm">{t.rescue.noHospitalsFound}</p>
+                <p className="text-xs text-[#252C28]/75 max-w-md mx-auto">
+                  {t.rescue.noHospitalsEmergencyNote}
+                </p>
               </div>
-            ))}
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredHospitals.map((h) => (
+                  <div key={h.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 space-y-3">
+                    <div>
+                      <p className="text-xs font-semibold text-red-800">{t.rescue.verifiedHospitalTag}</p>
+                      <h3 className="font-editorial text-lg font-semibold text-[#103426]">{h.name}</h3>
+                      <p className="text-xs text-[#252C28]/75">
+                        {h.city}, {h.state}
+                      </p>
+                    </div>
+                    <p className="text-xs text-[#252C28]/80">{h.capabilitiesNote}</p>
+                    <p className="text-xs text-[#252C28]/60">
+                      {t.rescue.sourcePrefix} {h.source}
+                    </p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `${h.name}, ${h.city}, ${h.state}, India`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103426]"
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        <span>{t.common.openMaps}</span>
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -485,9 +498,9 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-medium text-[#B69A55]">OpenStreetMap &amp; Leaflet</p>
+            <p className="text-xs font-medium text-[#B69A55]">{t.rescue.mapSubtitle}</p>
             <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-              Verified Rescuers &amp; Hospitals Map
+              {t.rescue.mapTitle}
             </h1>
           </div>
           <div className="flex gap-2">
@@ -496,14 +509,14 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               onClick={() => onNavigate('rescuer_search')}
               className="rounded-xl border border-[#174B35]/30 bg-white px-4 py-2 text-xs font-semibold text-[#174B35] cursor-pointer"
             >
-              Rescuer List
+              {t.rescue.rescuerListBtn}
             </button>
             <button
               type="button"
               onClick={() => onNavigate('hospital_search')}
               className="rounded-xl border border-[#174B35]/30 bg-white px-4 py-2 text-xs font-semibold text-[#174B35] cursor-pointer"
             >
-              Hospital List
+              {t.rescue.hospitalListBtn}
             </button>
           </div>
         </div>
@@ -518,16 +531,15 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         ) : (
           <LeafletMapView
             rescuers={rescuers}
-            hospitals={hospitals}
+            hospitals={verifiedHospitals}
             userLocation={userLocation}
             onSelectRescuer={onSelectRescuer}
+            language={language}
             heightClass="h-[460px]"
           />
         )}
 
-        <p className="text-xs text-[#252C28]/65">
-          Map markers represent verified listings (or clearly labelled DEMO DATA when demo preview is enabled). Citizen sighting coordinates are never exposed on public maps.
-        </p>
+        <p className="text-xs text-[#252C28]/65">{t.rescue.mapPrivacyNote}</p>
       </div>
     );
   }
@@ -537,19 +549,15 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     return (
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="space-y-2">
-          <p className="text-xs font-medium text-[#B69A55]">Responsible Citizen Science</p>
+          <p className="text-xs font-medium text-[#B69A55]">{t.rescue.sightingSubtitle}</p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">{t.home.sightingTitle}</h1>
-          <p className="text-sm text-[#252C28]/80">
-            Submit observations safely from a distance. Never upload photographs showing anyone handling or restraining a snake. Exact locations are never displayed publicly.
-          </p>
+          <p className="text-sm text-[#252C28]/80">{t.rescue.sightingIntro}</p>
         </div>
 
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
           {!isSignedIn ? (
             <div className="text-center py-6 space-y-3">
-              <p className="text-sm text-[#252C28]/80">
-                Please sign in with Google to submit a moderated wildlife sighting record.
-              </p>
+              <p className="text-sm text-[#252C28]/80">{t.rescue.sightingSignInPrompt}</p>
               <button
                 type="button"
                 onClick={onSignIn}
@@ -582,26 +590,26 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                     exactLocationNote: '',
                   }));
                 } catch (err) {
-                  setSightingError(err instanceof Error ? err.message : 'Unable to submit sighting.');
+                  setSightingError(err instanceof Error ? err.message : t.systemErrors.unexpectedServer);
                 }
               }}
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#103426] mb-1">
-                    Possible Species (Optional)
+                    {t.rescue.possibleSpeciesLabel}
                   </label>
                   <input
                     type="text"
                     value={sightingForm.possibleSpecies}
                     onChange={(e) => setSightingForm((f) => ({ ...f, possibleSpecies: e.target.value }))}
-                    placeholder="e.g., Indian Rat Snake or Uncertain"
+                    placeholder={t.rescue.possibleSpeciesPlaceholder}
                     className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#103426] mb-1">
-                    Date &amp; Time of Observation *
+                    {t.rescue.observedAtLabel}
                   </label>
                   <input
                     type="datetime-local"
@@ -616,47 +624,47 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-[#103426] mb-1">
-                    Approximate Locality / Town *
+                    {t.rescue.approxLocalityLabel}
                   </label>
                   <input
                     type="text"
                     required
                     value={sightingForm.approximateArea}
                     onChange={(e) => setSightingForm((f) => ({ ...f, approximateArea: e.target.value }))}
-                    placeholder="Town / Taluka / Ward (no house no.)"
+                    placeholder={t.rescue.approxLocalityPlaceholder}
                     className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#103426] mb-1">State *</label>
+                  <label className="block text-xs font-semibold text-[#103426] mb-1">{t.rescue.stateLabel}</label>
                   <input
                     type="text"
                     required
                     value={sightingForm.state}
                     onChange={(e) => setSightingForm((f) => ({ ...f, state: e.target.value }))}
-                    placeholder="e.g., Maharashtra"
+                    placeholder={t.rescue.statePlaceholder}
                     className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#103426] mb-1">Habitat Type *</label>
+                  <label className="block text-xs font-semibold text-[#103426] mb-1">{t.rescue.habitatTypeLabel}</label>
                   <select
                     value={sightingForm.habitatType}
                     onChange={(e) => setSightingForm((f) => ({ ...f, habitatType: e.target.value }))}
                     className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm bg-white"
                   >
-                    <option value="Agricultural edge">Agricultural edge</option>
-                    <option value="Forest / Scrubland">Forest / Scrubland</option>
-                    <option value="Wetland / Pond">Wetland / Pond</option>
-                    <option value="Garden / Peri-urban">Garden / Peri-urban</option>
-                    <option value="Rocky terrain">Rocky terrain</option>
+                    {t.rescue.habitatOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#103426] mb-1">
-                  Short Observation *
+                  {t.rescue.shortObservationLabel}
                 </label>
                 <textarea
                   required
@@ -664,20 +672,20 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                   rows={3}
                   value={sightingForm.observation}
                   onChange={(e) => setSightingForm((f) => ({ ...f, observation: e.target.value }))}
-                  placeholder="Describe natural behaviour observed from a safe distance..."
+                  placeholder={t.rescue.shortObservationPlaceholder}
                   className="w-full rounded-xl border border-[#252C28]/20 p-3 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#103426] mb-1">
-                  Optional Notes
+                  {t.rescue.optionalNotesLabel}
                 </label>
                 <input
                   type="text"
                   value={sightingForm.notes}
                   onChange={(e) => setSightingForm((f) => ({ ...f, notes: e.target.value }))}
-                  placeholder="Weather, approximate size, etc."
+                  placeholder={t.rescue.optionalNotesPlaceholder}
                   className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
                 />
               </div>
@@ -692,9 +700,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                     }
                     className="mt-0.5"
                   />
-                  <span>
-                    I consent to share private location details strictly with verified conservation administrators (never published publicly).
-                  </span>
+                  <span>{t.rescue.locationConsentCheckbox}</span>
                 </label>
                 {sightingForm.shareLocationWithAdmins && (
                   <input
@@ -703,7 +709,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                     onChange={(e) =>
                       setSightingForm((f) => ({ ...f, exactLocationNote: e.target.value }))
                     }
-                    placeholder="Private landmark or coordinates note for admins only"
+                    placeholder={t.rescue.privateLandmarkPlaceholder}
                     className="w-full rounded-xl border border-[#252C28]/20 bg-white px-3 py-2 text-xs"
                   />
                 )}
@@ -711,16 +717,14 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
 
               {sightingError && <p className="text-xs text-red-700">{sightingError}</p>}
               {sightingSuccess && (
-                <p className="text-xs font-medium text-[#174B35]">
-                  Sighting submitted for administrator moderation. Approved records only display the approximate geographic area.
-                </p>
+                <p className="text-xs font-medium text-[#174B35]">{t.rescue.sightingSuccessNote}</p>
               )}
 
               <button
                 type="submit"
                 className="rounded-xl bg-[#174B35] px-6 py-3 text-sm font-semibold text-white hover:bg-[#103426] cursor-pointer"
               >
-                Submit Sighting for Moderation
+                {t.rescue.submitSightingBtn}
               </button>
             </form>
           )}
@@ -729,25 +733,25 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         {/* Public Moderated Sightings Feed */}
         <div className="space-y-3">
           <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-            Approved Conservation Observations (Approximate Areas Only)
+            {t.rescue.approvedSightingsTitle}
           </h2>
-          {approvedSightings.length === 0 ? (
+          {localizedSightings.length === 0 ? (
             <p className="text-sm text-[#252C28]/70 bg-white p-5 rounded-2xl border border-[#252C28]/10">
-              No moderated public sightings to display yet.
+              {t.rescue.noSightingsYet}
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {approvedSightings.map((s) => (
+              {localizedSightings.map((s) => (
                 <div key={s.id} className="rounded-2xl bg-white p-5 border border-[#252C28]/10 space-y-2">
                   <p className="text-xs font-medium text-[#B69A55]">
-                    {s.isDemo ? 'DEMO RECORD · ' : ''}
+                    {s.isDemo ? t.rescue.demoRecordPrefix : ''}
                     {s.habitatType} · {s.observedAt}
                   </p>
                   <h3 className="font-semibold text-[#103426]">
-                    {s.possibleSpecies || 'Unidentified snake observation'}
+                    {s.possibleSpecies || t.rescue.unidentifiedObservation}
                   </h3>
                   <p className="text-xs text-[#252C28]/75">
-                    Approximate Area: {s.approximateArea}, {s.state}
+                    {t.rescue.approxAreaPrefix} {s.approximateArea}, {s.state}
                   </p>
                   <p className="text-sm text-[#252C28]/85">{s.observation}</p>
                 </div>
@@ -769,23 +773,21 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Rescuer Directory</span>
+          <span>{t.rescue.backToDirectory}</span>
         </button>
 
         <div className="rounded-3xl bg-white p-6 sm:p-8 border border-[#252C28]/10 space-y-5">
           <div>
-            <p className="text-xs font-medium text-[#B69A55]">Verification Workflow</p>
+            <p className="text-xs font-medium text-[#B69A55]">{t.rescue.applySubtitle}</p>
             <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#103426]">
-              Apply as a Verified Wildlife Rescuer
+              {t.rescue.applyTitle}
             </h1>
-            <p className="mt-1 text-sm text-[#252C28]/80">
-              All applications remain pending until reviewed and approved by a SarpaSaathi administrator. Only verified rescuers appear in the public directory.
-            </p>
+            <p className="mt-1 text-sm text-[#252C28]/80">{t.rescue.applyIntro}</p>
           </div>
 
           {!isSignedIn ? (
             <div className="rounded-2xl bg-[#F6F3E9] p-5 text-center space-y-3">
-              <p className="text-sm text-[#252C28]">Sign in with Google to submit a rescuer verification application.</p>
+              <p className="text-sm text-[#252C28]">{t.rescue.applySignInPrompt}</p>
               <button
                 type="button"
                 onClick={onSignIn}
@@ -816,7 +818,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                     documentReference: '',
                   });
                 } catch (err) {
-                  setAppError(err instanceof Error ? err.message : 'Unable to submit application.');
+                  setAppError(err instanceof Error ? err.message : t.systemErrors.unexpectedServer);
                 }
               }}
             >
@@ -824,7 +826,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="Full Name *"
+                  placeholder={t.rescue.fullNamePlaceholder}
                   value={appForm.name}
                   onChange={(e) => setAppForm((f) => ({ ...f, name: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -832,7 +834,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 <input
                   type="tel"
                   required
-                  placeholder="Contact Phone Number *"
+                  placeholder={t.rescue.phonePlaceholder}
                   value={appForm.phone}
                   onChange={(e) => setAppForm((f) => ({ ...f, phone: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -840,7 +842,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="City / District *"
+                  placeholder={t.rescue.cityPlaceholder}
                   value={appForm.city}
                   onChange={(e) => setAppForm((f) => ({ ...f, city: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -848,7 +850,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder="State *"
+                  placeholder={t.rescue.stateInputPlaceholder}
                   value={appForm.state}
                   onChange={(e) => setAppForm((f) => ({ ...f, state: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -857,7 +859,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               <input
                 type="text"
                 required
-                placeholder="Service Area / Zones Covered *"
+                placeholder={t.rescue.serviceAreaPlaceholder}
                 value={appForm.serviceArea}
                 onChange={(e) => setAppForm((f) => ({ ...f, serviceArea: e.target.value }))}
                 className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -865,14 +867,14 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               <textarea
                 required
                 rows={3}
-                placeholder="Wildlife rescue experience & years active *"
+                placeholder={t.rescue.experiencePlaceholder}
                 value={appForm.experience}
                 onChange={(e) => setAppForm((f) => ({ ...f, experience: e.target.value }))}
                 className="w-full rounded-xl border border-[#252C28]/20 p-3 text-sm"
               />
               <input
                 type="text"
-                placeholder="Relevant Training / Forest Dept. Permit / NGO Affiliation"
+                placeholder={t.rescue.trainingPlaceholder}
                 value={appForm.training}
                 onChange={(e) => setAppForm((f) => ({ ...f, training: e.target.value }))}
                 className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -880,14 +882,14 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input
                   type="text"
-                  placeholder="Organisation Name (if applicable)"
+                  placeholder={t.rescue.orgPlaceholder}
                   value={appForm.organisation}
                   onChange={(e) => setAppForm((f) => ({ ...f, organisation: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
                 />
                 <input
                   type="text"
-                  placeholder="Credential / Document Reference ID or URL"
+                  placeholder={t.rescue.docRefPlaceholder}
                   value={appForm.documentReference}
                   onChange={(e) => setAppForm((f) => ({ ...f, documentReference: e.target.value }))}
                   className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
@@ -896,29 +898,29 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
 
               {appError && <p className="text-xs text-red-700">{appError}</p>}
               {appSubmitted && (
-                <p className="text-xs font-semibold text-[#174B35]">
-                  Application submitted! Status is currently pending administrator verification.
-                </p>
+                <p className="text-xs font-semibold text-[#174B35]">{t.rescue.appSubmittedNote}</p>
               )}
 
               <button
                 type="submit"
                 className="rounded-xl bg-[#174B35] px-6 py-3 text-sm font-semibold text-white hover:bg-[#103426] cursor-pointer"
               >
-                Submit Verification Application
+                {t.rescue.submitAppBtn}
               </button>
             </form>
           )}
 
           {myApplications.length > 0 && (
             <div className="pt-4 border-t border-[#252C28]/10 space-y-2">
-              <h3 className="text-sm font-semibold text-[#103426]">Your Application Status</h3>
+              <h3 className="text-sm font-semibold text-[#103426]">{t.rescue.yourAppStatusTitle}</h3>
               {myApplications.map((a) => (
                 <div key={a.id} className="rounded-xl bg-[#F6F3E9] p-3 text-xs flex justify-between gap-2">
                   <span>
                     {a.name} · {a.city}, {a.state}
                   </span>
-                  <span className="font-semibold uppercase text-[#174B35]">{a.status}</span>
+                  <span className="font-semibold text-[#174B35]">
+                    {t.profile.statusWordMap[a.status] || a.status}
+                  </span>
                 </div>
               ))}
             </div>
@@ -935,11 +937,9 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         <div className="max-w-2xl mx-auto rounded-3xl bg-white p-8 border border-[#252C28]/10 text-center space-y-4">
           <UserCheck className="h-10 w-10 text-[#174B35] mx-auto" />
           <h1 className="font-editorial text-2xl font-semibold text-[#103426]">
-            Professional Rescuer Portal
+            {t.rescue.portalTitle}
           </h1>
-          <p className="text-sm text-[#252C28]/80 leading-relaxed">
-            Access is restricted to authenticated wildlife rescuers approved by a SarpaSaathi administrator.
-          </p>
+          <p className="text-sm text-[#252C28]/80 leading-relaxed">{t.rescue.portalRestrictedNote}</p>
           <div className="flex flex-wrap justify-center gap-3">
             {!isSignedIn && (
               <button
@@ -955,7 +955,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               onClick={() => onNavigate('rescuer_apply')}
               className="rounded-xl bg-[#DCE7DA] px-5 py-2.5 text-sm font-semibold text-[#103426] cursor-pointer"
             >
-              Apply for Rescuer Verification
+              {t.rescue.applyVerificationBtn}
             </button>
           </div>
         </div>
@@ -965,16 +965,16 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     return (
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-[#B69A55]">Verified Rescuer Workspace</p>
+          <p className="text-xs font-medium text-[#B69A55]">{t.rescue.portalWorkspaceBadge}</p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-            Rescuer Portal — {ownRescuerListing.name}
+            {t.rescue.portalHeadingPrefix} {ownRescuerListing.name}
           </h1>
         </div>
 
         {/* Availability & Service Area */}
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
           <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-            Profile &amp; Availability Management
+            {t.rescue.profileAvailabilityTitle}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <select
@@ -982,22 +982,22 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               onChange={(e) => setPortalAvailability(e.target.value as 'available' | 'busy' | 'offline')}
               className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm bg-white"
             >
-              <option value="available">Available</option>
-              <option value="busy">On Active Call / Busy</option>
-              <option value="offline">Offline</option>
+              <option value="available">{t.rescue.availOptionAvailable}</option>
+              <option value="busy">{t.rescue.availOptionBusy}</option>
+              <option value="offline">{t.rescue.availOptionOffline}</option>
             </select>
             <input
               type="text"
               value={portalCity}
               onChange={(e) => setPortalCity(e.target.value)}
-              placeholder="City"
+              placeholder={t.rescue.citySimplePlaceholder}
               className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
             />
             <input
               type="text"
               value={portalArea}
               onChange={(e) => setPortalArea(e.target.value)}
-              placeholder="Service Area"
+              placeholder={t.rescue.serviceAreaSimplePlaceholder}
               className="rounded-xl border border-[#252C28]/20 px-3 py-2.5 text-sm"
             />
           </div>
@@ -1014,23 +1014,25 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               }}
               className="rounded-xl bg-[#174B35] px-5 py-2 text-xs font-semibold text-white cursor-pointer"
             >
-              Save Availability
+              {t.rescue.saveAvailabilityBtn}
             </button>
-            {portalSaved && <span className="text-xs text-[#174B35] font-medium">Updated in directory.</span>}
+            {portalSaved && <span className="text-xs text-[#174B35] font-medium">{t.rescue.updatedInDirectory}</span>}
           </div>
         </div>
 
         {/* Incoming Rescue Requests */}
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-3">
-          <h2 className="font-editorial text-xl font-semibold text-[#103426]">Incoming Rescue Requests</h2>
+          <h2 className="font-editorial text-xl font-semibold text-[#103426]">{t.rescue.incomingRequestsTitle}</h2>
           {rescuerRequests.length === 0 ? (
-            <p className="text-sm text-[#252C28]/70">No active rescue requests assigned.</p>
+            <p className="text-sm text-[#252C28]/70">{t.rescue.noActiveRequests}</p>
           ) : (
             <div className="space-y-3">
               {rescuerRequests.map((req) => (
                 <div key={req.id} className="rounded-xl bg-[#F6F3E9] p-4 flex flex-wrap justify-between gap-3">
                   <div className="text-sm">
-                    <p className="font-semibold text-[#103426]">{req.city} · {req.status}</p>
+                    <p className="font-semibold text-[#103426]">
+                      {req.city} · {t.profile.statusWordMap[req.status] || req.status}
+                    </p>
                     <p className="text-xs text-[#252C28]/80">{req.situationSummary}</p>
                   </div>
                   <div className="flex gap-2">
@@ -1039,14 +1041,14 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                       onClick={() => onUpdateRequestStatus(req.id, 'accepted')}
                       className="rounded-lg bg-[#174B35] px-3 py-1.5 text-xs text-white cursor-pointer"
                     >
-                      Accept
+                      {t.rescue.acceptBtn}
                     </button>
                     <button
                       type="button"
                       onClick={() => onUpdateRequestStatus(req.id, 'completed')}
                       className="rounded-lg bg-white border border-[#252C28]/20 px-3 py-1.5 text-xs cursor-pointer"
                     >
-                      Mark Completed
+                      {t.rescue.markCompletedBtn}
                     </button>
                   </div>
                 </div>
@@ -1058,7 +1060,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         {/* Rescue Case Records + Equipment Checklist */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
-            <h2 className="font-editorial text-xl font-semibold text-[#103426]">Log Rescue Case Record</h2>
+            <h2 className="font-editorial text-xl font-semibold text-[#103426]">{t.rescue.logCaseTitle}</h2>
             <form
               className="space-y-3"
               onSubmit={async (e) => {
@@ -1070,21 +1072,21 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               <input
                 type="text"
                 required
-                placeholder="Locality / Area"
+                placeholder={t.rescue.localityPlaceholder}
                 value={caseForm.area}
                 onChange={(e) => setCaseForm((f) => ({ ...f, area: e.target.value }))}
                 className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
               />
               <input
                 type="text"
-                placeholder="Species Observed (optional)"
+                placeholder={t.rescue.speciesObservedPlaceholder}
                 value={caseForm.speciesObserved}
                 onChange={(e) => setCaseForm((f) => ({ ...f, speciesObserved: e.target.value }))}
                 className="w-full rounded-xl border border-[#252C28]/20 px-3 py-2 text-sm"
               />
               <textarea
                 rows={2}
-                placeholder="Incident & relocation notes (per Forest Dept. protocol)"
+                placeholder={t.rescue.incidentNotesPlaceholder}
                 value={caseForm.incidentNotes}
                 onChange={(e) => setCaseForm((f) => ({ ...f, incidentNotes: e.target.value }))}
                 className="w-full rounded-xl border border-[#252C28]/20 p-3 text-sm"
@@ -1093,7 +1095,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 type="submit"
                 className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
               >
-                Save Case Record
+                {t.rescue.saveCaseBtn}
               </button>
             </form>
 
@@ -1101,7 +1103,9 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               <div className="pt-2 border-t border-[#252C28]/10 space-y-2">
                 {rescuerCases.map((c) => (
                   <div key={c.id} className="text-xs bg-[#F6F3E9] rounded-lg p-2.5">
-                    <span className="font-semibold">{c.area}</span> · {c.speciesObserved || 'Unconfirmed'} · {c.status}
+                    <span className="font-semibold">{c.area}</span> ·{' '}
+                    {c.speciesObserved || t.rescue.unconfirmedSpecies} ·{' '}
+                    {t.profile.statusWordMap[c.status] || c.status}
                   </div>
                 ))}
               </div>
@@ -1111,16 +1115,10 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-4">
             <div className="flex items-center gap-2 text-[#103426]">
               <ClipboardCheck className="h-5 w-5 text-[#174B35]" />
-              <h2 className="font-editorial text-xl font-semibold">Rescuer Readiness Checklist</h2>
+              <h2 className="font-editorial text-xl font-semibold">{t.rescue.checklistTitle}</h2>
             </div>
             <div className="space-y-2 text-sm">
-              {[
-                { key: 'hook', label: 'Standard non-injurious snake hook & containment tube' },
-                { key: 'bag', label: 'Breathable double-stitched cotton rescue bag / ventilated bin' },
-                { key: 'torch', label: 'High-lumen headlamp / torch & protective boots' },
-                { key: 'firstaid', label: 'Emergency trauma splint & nearest hospital contact list' },
-                { key: 'gloves', label: 'Heavy protective gloves & Forest Dept. authorisation ID' },
-              ].map((item) => (
+              {t.rescue.checklistItems.map((item) => (
                 <label key={item.key} className="flex items-center gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1132,7 +1130,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               ))}
             </div>
             <p className="text-xs text-[#252C28]/65 pt-2 border-t border-[#252C28]/10">
-              Follow official MoEFCC / State Forest Department Snakebite &amp; Rescue Standard Operating Procedures for humane relocation and zero public display.
+              {t.rescue.checklistSopNote}
             </p>
           </div>
         </div>
@@ -1182,7 +1180,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               ) : (
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{isUnverified ? 'Requires Verification' : 'Verified Source'}</span>
+              <span>{isUnverified ? t.rescue.requiresVerification : t.rescue.verifiedSource}</span>
             </span>
           </div>
 
@@ -1196,11 +1194,11 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           {/* Service Area & Purpose */}
           <dl className="space-y-2 text-xs text-[#252C28]/85 leading-relaxed">
             <div>
-              <dt className="font-semibold text-[#103426] inline">Service Area: </dt>
+              <dt className="font-semibold text-[#103426] inline">{t.rescue.serviceAreaLabel} </dt>
               <dd className="inline">{contact.serviceArea}</dd>
             </div>
             <div>
-              <dt className="font-semibold text-[#103426] inline">Purpose: </dt>
+              <dt className="font-semibold text-[#103426] inline">{t.rescue.purposeLabel} </dt>
               <dd className="inline">{contact.purpose}</dd>
             </div>
           </dl>
@@ -1227,7 +1225,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
           {/* Verification Note when verification is required */}
           {isUnverified && (
             <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs text-amber-950 leading-relaxed">
-              <span className="font-semibold">Verification Notice: </span>
+              <span className="font-semibold">{t.rescue.verificationNoticeLabel} </span>
               {contact.verificationNote}
             </div>
           )}
@@ -1249,7 +1247,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                 </div>
                 <a
                   href={num.telHref}
-                  aria-label={`Call Now ${contact.organisationName} at ${num.displayNumber}`}
+                  aria-label={`${t.rescue.callNow} ${contact.organisationName} ${num.displayNumber}`}
                   className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition-colors w-full sm:w-auto shrink-0 ${
                     hasNonSnakeWarning
                       ? isUnverified
@@ -1259,7 +1257,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                   }`}
                 >
                   <Phone className="h-3.5 w-3.5 shrink-0" />
-                  <span>Call Now</span>
+                  <span>{t.rescue.callNow}</span>
                 </a>
               </div>
             ))}
@@ -1267,12 +1265,12 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
 
           <div className="flex flex-col gap-1.5 text-[11px] text-[#252C28]/70">
             <p className="tabular-nums">
-              <span className="font-semibold text-[#103426]">Last Verified:</span>{' '}
+              <span className="font-semibold text-[#103426]">{t.rescue.lastVerifiedLabel}</span>{' '}
               {contact.lastVerifiedDate}
               {!isUnverified && ` · ${contact.verificationNote}`}
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-semibold text-[#103426]">Official Source:</span>
+              <span className="font-semibold text-[#103426]">{t.rescue.officialSourceLabel}</span>
               {contact.officialSources.map((src) => (
                 <a
                   key={src.url}
@@ -1297,11 +1295,9 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-[#B69A55]">
-            Government Forest Helplines &amp; Verified Rescue NGOs
-          </p>
+          <p className="text-xs font-medium text-[#B69A55]">{t.rescue.directorySubtitle}</p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-            Snake &amp; Wildlife Rescue Directory
+            {t.rescue.directoryTitle}
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -1311,7 +1307,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#DCE7DA] px-4 py-2 text-xs font-semibold text-[#103426] cursor-pointer"
           >
             <MapIcon className="h-4 w-4" />
-            <span>Full Map</span>
+            <span>{t.rescue.fullMap}</span>
           </button>
           <button
             type="button"
@@ -1319,7 +1315,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
           >
             <ShieldCheck className="h-4 w-4" />
-            <span>Apply as Rescuer</span>
+            <span>{t.rescue.applyAsRescuer}</span>
           </button>
         </div>
       </div>
@@ -1328,12 +1324,8 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
       <div className="rounded-2xl bg-white p-4 border border-[#252C28]/10 flex items-start gap-3 text-xs text-[#252C28]/85 leading-relaxed">
         <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#174B35]" />
         <div className="space-y-1">
-          <p className="font-semibold text-[#103426]">
-            Keep a safe distance first — do not attempt to catch or handle the snake.
-          </p>
-          <p>
-            Below are verified Government Forest Department helplines, official emergency/crime reporting numbers, and regional NGO rescue services. NGO rescue units operate only in their listed service areas and do not cover all Indian states.
-          </p>
+          <p className="font-semibold text-[#103426]">{t.rescue.safetyNoticeTitle}</p>
+          <p>{t.rescue.safetyNoticeBody}</p>
         </div>
       </div>
 
@@ -1345,15 +1337,15 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by organisation, state, city, or phone number..."
+            placeholder={t.rescue.searchPlaceholder}
             className="w-full rounded-xl border border-[#252C28]/15 bg-white pl-10 pr-4 py-3 text-sm"
           />
         </div>
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter rescue contacts by type">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.rescue.directoryTitle}>
           {[
-            { id: 'all' as const, label: 'All Contacts' },
-            { id: 'government_helpline' as const, label: 'Government Helplines' },
-            { id: 'ngo_rescue' as const, label: 'NGO Rescue Services' },
+            { id: 'all' as const, label: t.rescue.filterAll },
+            { id: 'government_helpline' as const, label: t.rescue.filterGov },
+            { id: 'ngo_rescue' as const, label: t.rescue.filterNgo },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1376,10 +1368,8 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
       {/* Empty Search Fallback */}
       {filteredHelplines.length === 0 && filteredRescuers.length === 0 && (
         <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center space-y-2">
-          <p className="font-semibold text-[#103426]">No contacts match this search filter.</p>
-          <p className="text-xs text-[#252C28]/75">
-            Clear your search or select &ldquo;All Contacts&rdquo; to view National Forest Helpline (1926), UP Forest Department, Wildlife SOS regional numbers, and emergency contacts.
-          </p>
+          <p className="font-semibold text-[#103426]">{t.rescue.noFilterMatchTitle}</p>
+          <p className="text-xs text-[#252C28]/75">{t.rescue.noFilterMatchBody}</p>
         </div>
       )}
 
@@ -1390,12 +1380,10 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-[#103426]" />
               <h2 id="gov-helplines-heading" className="font-editorial text-2xl font-semibold text-[#103426]">
-                Government Forest &amp; Emergency Helplines
+                {t.rescue.govSectionTitle}
               </h2>
             </div>
-            <span className="text-xs font-medium text-[#174B35]">
-              Public Statutory &amp; Official Numbers
-            </span>
+            <span className="text-xs font-medium text-[#174B35]">{t.rescue.govSectionNote}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {governmentHelplines.map(renderHelplineCard)}
@@ -1410,12 +1398,10 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
             <div className="flex items-center gap-2">
               <HeartHandshake className="h-5 w-5 text-[#B69A55]" />
               <h2 id="ngo-rescue-heading" className="font-editorial text-2xl font-semibold text-[#103426]">
-                NGO Wildlife Rescue Organisations
+                {t.rescue.ngoSectionTitle}
               </h2>
             </div>
-            <span className="text-xs font-medium text-[#7D6326]">
-              Regional Coverage Only (Specific Cities / States)
-            </span>
+            <span className="text-xs font-medium text-[#7D6326]">{t.rescue.ngoSectionNote}</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {ngoHelplines.map(renderHelplineCard)}
@@ -1428,11 +1414,9 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
         <section aria-labelledby="local-rescuers-heading" className="space-y-4 pt-2 border-t border-[#252C28]/10">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="local-rescuers-heading" className="font-editorial text-2xl font-semibold text-[#103426]">
-              Verified Local Wildlife Rescuers
+              {t.rescue.localRescuersTitle}
             </h2>
-            <span className="text-xs font-medium text-[#174B35]">
-              Administrator-Approved Directory
-            </span>
+            <span className="text-xs font-medium text-[#174B35]">{t.rescue.localRescuersNote}</span>
           </div>
 
           <LocationConsentBar />
@@ -1443,6 +1427,7 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               hospitals={[]}
               userLocation={userLocation}
               onSelectRescuer={onSelectRescuer}
+              language={language}
               heightClass="h-72"
             />
           )}
@@ -1455,7 +1440,8 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
               >
                 <div className="space-y-1.5">
                   <p className="text-xs font-semibold text-[#174B35]">
-                    Verified Rescuer · {rescuer.availability}
+                    {t.rescue.verifiedRescuerLabel} ·{' '}
+                    {t.rescue.availabilityLabels[rescuer.availability] || rescuer.availability}
                   </p>
                   <h3 className="font-editorial text-xl font-semibold text-[#103426]">{rescuer.name}</h3>
                   <p className="text-xs text-[#252C28]/75">
@@ -1469,14 +1455,16 @@ export const RescueAndMapViews: React.FC<RescueViewsProps> = ({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#174B35] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#103426]"
                   >
                     <Phone className="h-3.5 w-3.5" />
-                    <span>Call Now · {rescuer.phone}</span>
+                    <span>
+                      {t.rescue.callNow} · {rescuer.phone}
+                    </span>
                   </a>
                   <button
                     type="button"
                     onClick={() => onSelectRescuer(rescuer)}
                     className="text-xs font-semibold text-[#174B35] hover:underline cursor-pointer"
                   >
-                    Open Profile
+                    {t.rescue.openProfile}
                   </button>
                 </div>
               </div>

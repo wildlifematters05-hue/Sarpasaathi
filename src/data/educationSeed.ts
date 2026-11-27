@@ -121,7 +121,9 @@ export const LEARNING_LESSONS: LearningLesson[] = [
     titleEn: 'Snake Anatomy & Locomotion',
     titleHi: 'साँपों की शरीर रचना और चाल',
     topicTag: 'Anatomy',
+    topicTagHi: 'शरीर रचना',
     readTime: '4 min read',
+    readTimeHi: '4 मिनट पठन',
     summaryEn: 'How snakes thrive without limbs using specialised vertebrae, ribs, and ventral scales.',
     summaryHi: 'बिना पैरों के भी साँप विशेष रीढ़ की हड्डियों, पसलियों और पेट की शल्कों (स्केल्स) की मदद से कैसे चलते हैं।',
     sections: [
@@ -152,7 +154,9 @@ export const LEARNING_LESSONS: LearningLesson[] = [
     titleEn: 'Forked Tongue, Jacobson’s Organ & Vibrations',
     titleHi: 'दोमुँही जीभ, जैकबसन अंग और कंपन की समझ',
     topicTag: 'Sensory Systems',
+    topicTagHi: 'संवेदी तंत्र',
     readTime: '4 min read',
+    readTimeHi: '4 मिनट पठन',
     summaryEn: 'Why snakes flick their tongues, how they sense ground vibrations, and how pit vipers detect heat.',
     summaryHi: 'साँप बार-बार जीभ बाहर क्यों निकालते हैं, ज़मीन के कंपन को कैसे महसूस करते हैं और पिट वाइपर गर्मी कैसे पहचानते हैं।',
     sections: [
@@ -183,7 +187,9 @@ export const LEARNING_LESSONS: LearningLesson[] = [
     titleEn: 'Venom Systems, Reproduction & Defensive Behaviour',
     titleHi: 'विष प्रणाली, प्रजनन और रक्षात्मक व्यवहार',
     topicTag: 'Biology & Ecology',
+    topicTagHi: 'जीव विज्ञान व पारिस्थितिकी',
     readTime: '5 min read',
+    readTimeHi: '5 मिनट पठन',
     summaryEn: 'Understanding why snakes produce venom primarily for hunting, egg vs live birth strategies, and warning displays.',
     summaryHi: 'साँपों में विष का मुख्य उद्देश्य, अंडे बनाम जीवित बच्चे देने की प्रक्रिया और चेतावनी देने के तरीके।',
     sections: [
@@ -214,7 +220,9 @@ export const LEARNING_LESSONS: LearningLesson[] = [
     titleEn: 'Indian Snake Diversity & Conservation Coexistence',
     titleHi: 'भारतीय साँप विविधता और संरक्षण सह-अस्तित्व',
     topicTag: 'Conservation',
+    topicTagHi: 'संरक्षण',
     readTime: '4 min read',
+    readTimeHi: '4 मिनट पठन',
     summaryEn: 'The ecological value of India’s 300+ snake species and how safe coexistence protects both farmers and wildlife.',
     summaryHi: 'भारत की 300 से अधिक साँप प्रजातियों का पारिस्थितिक महत्व और सुरक्षित सह-अस्तित्व कैसे सभी की रक्षा करता है।',
     sections: [

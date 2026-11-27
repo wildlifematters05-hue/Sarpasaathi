@@ -18,12 +18,18 @@ import {
   XCircle,
 } from 'lucide-react';
 import { EmergencyAnimatedGuide } from '../components/EmergencyAnimatedGuide';
+import { NearbyHospitalSearch } from '../components/NearbyHospitalSearch';
 import {
   LEARNING_LESSONS,
   MYTH_BUSTERS,
   QUIZ_QUESTIONS,
   SAFETY_TOPICS,
 } from '../data/educationSeed';
+import {
+  getLocalizedSpecies,
+  localizeHabitat,
+  localizeRegion,
+} from '../data/speciesTranslationsHi';
 import type { TranslationDictionary } from '../i18n/translations';
 import type {
   LanguageCode,
@@ -35,18 +41,17 @@ import type {
 
 type IdentificationPartKey = 'wholeBody' | 'scales' | 'eyes' | 'tail';
 
-const IDENTIFICATION_PARTS: Array<{
-  key: IdentificationPartKey;
-  label: string;
-  shortLabel: string;
-}> = [
-  { key: 'wholeBody', label: 'Whole Body', shortLabel: 'Body' },
-  { key: 'scales', label: 'Scales', shortLabel: 'Scales' },
-  { key: 'eyes', label: 'Eyes & Head', shortLabel: 'Eyes' },
-  { key: 'tail', label: 'Tail', shortLabel: 'Tail' },
+const IDENTIFICATION_PART_KEYS: IdentificationPartKey[] = [
+  'wholeBody',
+  'scales',
+  'eyes',
+  'tail',
 ];
 
-function getSpeciesIdentificationPlates(species: SpeciesProfile): {
+function getSpeciesIdentificationPlates(
+  species: SpeciesProfile,
+  language: LanguageCode
+): {
   images: Record<IdentificationPartKey, string>;
   captions: Record<IdentificationPartKey, string>;
 } {
@@ -64,6 +69,11 @@ function getSpeciesIdentificationPlates(species: SpeciesProfile): {
     species.identificationImages?.tail ||
     '/src/assets/images/naja_naja_tail_1795694530551.jpg';
 
+  const fallbackEyeCaption =
+    language === 'hi'
+      ? `${species.commonName} (${species.scientificName}) के सिर के शल्क और आँखों की पुतली का विवरण।`
+      : `Head shield and pupil profile for ${species.commonName} (${species.scientificName}).`;
+
   return {
     images: { wholeBody, scales, eyes, tail },
     captions: {
@@ -75,7 +85,7 @@ function getSpeciesIdentificationPlates(species: SpeciesProfile): {
         species.scaleCharacteristics,
       eyes:
         species.identificationImages?.captions?.eyes ||
-        `Head shield and pupil profile for ${species.commonName} (${species.scientificName}).`,
+        fallbackEyeCaption,
       tail:
         species.identificationImages?.captions?.tail ||
         species.bodyShapeAndSize,
@@ -90,21 +100,25 @@ interface LightboxState {
 
 const IdentificationLightbox: React.FC<{
   state: LightboxState | null;
+  t: TranslationDictionary;
+  language: LanguageCode;
   onClose: () => void;
   onChangePart: (part: IdentificationPartKey) => void;
-}> = ({ state, onClose, onChangePart }) => {
+}> = ({ state, t, language, onClose, onChangePart }) => {
   useEffect(() => {
     if (!state) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') {
-        const idx = IDENTIFICATION_PARTS.findIndex((p) => p.key === state.part);
-        onChangePart(IDENTIFICATION_PARTS[(idx + 1) % IDENTIFICATION_PARTS.length].key);
+        const idx = IDENTIFICATION_PART_KEYS.indexOf(state.part);
+        onChangePart(IDENTIFICATION_PART_KEYS[(idx + 1) % IDENTIFICATION_PART_KEYS.length]);
       }
       if (e.key === 'ArrowLeft') {
-        const idx = IDENTIFICATION_PARTS.findIndex((p) => p.key === state.part);
+        const idx = IDENTIFICATION_PART_KEYS.indexOf(state.part);
         onChangePart(
-          IDENTIFICATION_PARTS[(idx - 1 + IDENTIFICATION_PARTS.length) % IDENTIFICATION_PARTS.length].key
+          IDENTIFICATION_PART_KEYS[
+            (idx - 1 + IDENTIFICATION_PART_KEYS.length) % IDENTIFICATION_PART_KEYS.length
+          ]
         );
       }
     };
@@ -113,16 +127,17 @@ const IdentificationLightbox: React.FC<{
   }, [state, onClose, onChangePart]);
 
   if (!state) return null;
-  const plates = getSpeciesIdentificationPlates(state.species);
-  const currentIdx = IDENTIFICATION_PARTS.findIndex((p) => p.key === state.part);
-  const partMeta = IDENTIFICATION_PARTS[currentIdx] ?? IDENTIFICATION_PARTS[0];
+  const localizedSpecies = getLocalizedSpecies(state.species, language);
+  const plates = getSpeciesIdentificationPlates(localizedSpecies, language);
+  const currentIdx = IDENTIFICATION_PART_KEYS.indexOf(state.part);
+  const partLabel = t.explore.parts[state.part].label;
 
   return (
     <div
       className="fixed inset-0 z-50 bg-[#103426]/80 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={`${state.species.commonName} ${partMeta.label} inspection`}
+      aria-label={`${localizedSpecies.commonName} — ${partLabel}`}
       onClick={onClose}
     >
       <div
@@ -132,19 +147,19 @@ const IdentificationLightbox: React.FC<{
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[#252C28]/10 bg-[#F6F3E9]/70">
           <div className="min-w-0">
             <p className="text-xs font-medium text-[#B69A55] truncate">
-              {partMeta.label} · {state.species.family}
+              {partLabel} · {localizedSpecies.family}
             </p>
             <h2 className="font-editorial text-xl font-semibold text-[#103426] truncate">
-              {state.species.commonName}{' '}
+              {localizedSpecies.commonName}{' '}
               <span className="font-normal italic text-sm text-[#252C28]/70">
-                ({state.species.scientificName})
+                ({localizedSpecies.scientificName})
               </span>
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close plate viewer"
+            aria-label={t.common.cancel}
             className="p-2 rounded-xl border border-[#252C28]/15 bg-white text-[#103426] hover:bg-[#F6F3E9] cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
@@ -154,7 +169,7 @@ const IdentificationLightbox: React.FC<{
         <div className="relative bg-[#18221D] aspect-[16/10] w-full flex items-center justify-center overflow-hidden">
           <img
             src={plates.images[state.part]}
-            alt={`${state.species.commonName} — ${partMeta.label}`}
+            alt={`${localizedSpecies.commonName} — ${partLabel}`}
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain"
           />
@@ -162,10 +177,12 @@ const IdentificationLightbox: React.FC<{
             type="button"
             onClick={() =>
               onChangePart(
-                IDENTIFICATION_PARTS[(currentIdx - 1 + IDENTIFICATION_PARTS.length) % IDENTIFICATION_PARTS.length].key
+                IDENTIFICATION_PART_KEYS[
+                  (currentIdx - 1 + IDENTIFICATION_PART_KEYS.length) % IDENTIFICATION_PART_KEYS.length
+                ]
               )
             }
-            aria-label="Previous identification plate"
+            aria-label={t.common.back}
             className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/90 text-[#103426] border border-[#252C28]/15 hover:bg-white shadow-sm cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -173,9 +190,9 @@ const IdentificationLightbox: React.FC<{
           <button
             type="button"
             onClick={() =>
-              onChangePart(IDENTIFICATION_PARTS[(currentIdx + 1) % IDENTIFICATION_PARTS.length].key)
+              onChangePart(IDENTIFICATION_PART_KEYS[(currentIdx + 1) % IDENTIFICATION_PART_KEYS.length])
             }
-            aria-label="Next identification plate"
+            aria-label="Next"
             className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-white/90 text-[#103426] border border-[#252C28]/15 hover:bg-white shadow-sm cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
@@ -184,18 +201,19 @@ const IdentificationLightbox: React.FC<{
 
         <div className="p-5 space-y-4">
           <p className="text-sm text-[#252C28]/85 leading-relaxed">
-            <strong className="text-[#103426]">{partMeta.label}: </strong>
+            <strong className="text-[#103426]">{partLabel}: </strong>
             {plates.captions[state.part]}
           </p>
 
           <div className="grid grid-cols-4 gap-2">
-            {IDENTIFICATION_PARTS.map((part) => {
-              const active = state.part === part.key;
+            {IDENTIFICATION_PART_KEYS.map((partKey) => {
+              const active = state.part === partKey;
+              const pLabel = t.explore.parts[partKey].label;
               return (
                 <button
-                  key={part.key}
+                  key={partKey}
                   type="button"
-                  onClick={() => onChangePart(part.key)}
+                  onClick={() => onChangePart(partKey)}
                   className={`rounded-xl border p-1.5 text-left transition-colors cursor-pointer ${
                     active
                       ? 'border-[#174B35] bg-[#DCE7DA]/50 ring-1 ring-[#174B35]'
@@ -204,14 +222,14 @@ const IdentificationLightbox: React.FC<{
                 >
                   <div className="aspect-[3/2] w-full rounded-lg overflow-hidden bg-[#18221D]">
                     <img
-                      src={plates.images[part.key]}
-                      alt={`${state.species.commonName} ${part.label} thumbnail`}
+                      src={plates.images[partKey]}
+                      alt={`${localizedSpecies.commonName} ${pLabel}`}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <p className="mt-1 text-[11px] font-semibold text-center text-[#103426] whitespace-nowrap truncate">
-                    {part.label}
+                    {pLabel}
                   </p>
                 </button>
               );
@@ -225,6 +243,7 @@ const IdentificationLightbox: React.FC<{
 
 interface EncyclopediaProps {
   t: TranslationDictionary;
+  language: LanguageCode;
   speciesCatalog: SpeciesProfile[];
   savedIds: string[];
   onToggleSave: (id: string) => void;
@@ -233,6 +252,7 @@ interface EncyclopediaProps {
 
 export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
   t,
+  language,
   speciesCatalog,
   savedIds,
   onToggleSave,
@@ -273,38 +293,34 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
       if (regionFilter !== 'all' && !s.regions.includes(regionFilter)) return false;
       if (habitatFilter !== 'all' && !s.habitats.includes(habitatFilter)) return false;
       if (!q) return true;
+      const localized = getLocalizedSpecies(s, language);
       return (
         s.commonName.toLowerCase().includes(q) ||
+        localized.commonName.toLowerCase().includes(q) ||
         s.scientificName.toLowerCase().includes(q) ||
         s.hindiName.toLowerCase().includes(q) ||
-        s.alternativeRegionalNames.toLowerCase().includes(q)
+        s.alternativeRegionalNames.toLowerCase().includes(q) ||
+        localized.alternativeRegionalNames.toLowerCase().includes(q)
       );
     });
     if (alphaSort) {
-      return [...list].sort((a, b) => a.commonName.localeCompare(b.commonName));
+      return [...list].sort((a, b) =>
+        getLocalizedSpecies(a, language).commonName.localeCompare(
+          getLocalizedSpecies(b, language).commonName
+        )
+      );
     }
     return list;
-  }, [speciesCatalog, searchTerm, categoryFilter, regionFilter, habitatFilter, alphaSort]);
+  }, [speciesCatalog, searchTerm, categoryFilter, regionFilter, habitatFilter, alphaSort, language]);
 
-  const categoryLabels: Record<'all' | SpeciesCategory, string> = {
-    all: 'All Species',
-    medically_significant: 'Medically Significant',
-    non_venomous: 'Non-Venomous',
-    other_venomous: 'Other Venomous',
-    sea_snake: 'Sea Snakes',
-    rare_threatened: 'Regional & Endemic',
-  };
+  const categoryLabels = t.explore.categoryLabels;
 
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <p className="text-xs font-medium text-[#B69A55]">
-          Verified Scientific Field Guide · Whole Body, Scales, Eyes &amp; Tail Plates
-        </p>
+        <p className="text-xs font-medium text-[#B69A55]">{t.explore.badge}</p>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">{t.home.exploreTitle}</h1>
-        <p className="text-sm text-[#252C28]/75 max-w-2xl">
-          Inspect every Indian snake species across four diagnostic views — whole body, dorsal scales, eyes &amp; head shields, and tail anatomy — based on IUCN and Zoological Survey of India references.
-        </p>
+        <p className="text-sm text-[#252C28]/75 max-w-2xl">{t.explore.description}</p>
       </div>
 
       {/* Search & Filter Toolbar */}
@@ -316,7 +332,7 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search common, Hindi, or scientific name..."
+              placeholder={t.explore.searchPlaceholder}
               className="w-full rounded-xl border border-[#252C28]/15 bg-[#F6F3E9]/50 pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#174B35]"
             />
           </div>
@@ -324,13 +340,13 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
           <select
             value={regionFilter}
             onChange={(e) => setRegionFilter(e.target.value)}
-            aria-label="Filter by region"
+            aria-label={t.explore.allRegions}
             className="md:col-span-3 rounded-xl border border-[#252C28]/15 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#174B35]"
           >
-            <option value="all">All Indian Regions</option>
+            <option value="all">{t.explore.allRegions}</option>
             {regions.map((r) => (
               <option key={r} value={r}>
-                {r}
+                {localizeRegion(r, language)}
               </option>
             ))}
           </select>
@@ -338,13 +354,13 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
           <select
             value={habitatFilter}
             onChange={(e) => setHabitatFilter(e.target.value)}
-            aria-label="Filter by habitat"
+            aria-label={t.explore.allHabitats}
             className="md:col-span-3 rounded-xl border border-[#252C28]/15 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#174B35]"
           >
-            <option value="all">All Habitats</option>
+            <option value="all">{t.explore.allHabitats}</option>
             {habitats.map((h) => (
               <option key={h} value={h}>
-                {h}
+                {localizeHabitat(h, language)}
               </option>
             ))}
           </select>
@@ -358,7 +374,7 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                 : 'bg-white text-[#252C28] border-[#252C28]/15'
             }`}
           >
-            A–Z
+            {language === 'hi' ? 'अ–ज्ञ' : 'A–Z'}
           </button>
         </div>
 
@@ -382,20 +398,20 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
 
           <div className="flex flex-wrap items-center gap-1.5 border-t lg:border-t-0 pt-2.5 lg:pt-0 border-[#252C28]/10">
             <span className="text-[11px] font-semibold text-[#252C28]/60 mr-1 whitespace-nowrap">
-              Inspect All:
+              {t.explore.inspectAll}
             </span>
-            {IDENTIFICATION_PARTS.map((part) => (
+            {IDENTIFICATION_PART_KEYS.map((partKey) => (
               <button
-                key={part.key}
+                key={partKey}
                 type="button"
-                onClick={() => handleGlobalPartChange(part.key)}
+                onClick={() => handleGlobalPartChange(partKey)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                  globalPartView === part.key
+                  globalPartView === partKey
                     ? 'bg-[#103426] text-white border-[#103426]'
                     : 'bg-white text-[#103426] border-[#252C28]/15 hover:bg-[#F6F3E9]'
                 }`}
               >
-                {part.label}
+                {t.explore.parts[partKey].label}
               </button>
             ))}
           </div>
@@ -405,21 +421,21 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
       {/* Results Grid */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 border border-[#252C28]/10 text-center text-sm text-[#252C28]/70">
-          No species match your current filters. Try clearing the habitat or region selection.
+          {t.explore.noMatch}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((species) => {
-            const isSaved = savedIds.includes(species.id);
-            const isMedSig = species.category === 'medically_significant';
-            const plates = getSpeciesIdentificationPlates(species);
-            const activePart = activePlateBySpecies[species.id] ?? globalPartView;
-            const activeMeta =
-              IDENTIFICATION_PARTS.find((p) => p.key === activePart) ?? IDENTIFICATION_PARTS[0];
+          {filtered.map((rawSpecies) => {
+            const species = getLocalizedSpecies(rawSpecies, language);
+            const isSaved = savedIds.includes(rawSpecies.id);
+            const isMedSig = rawSpecies.category === 'medically_significant';
+            const plates = getSpeciesIdentificationPlates(species, language);
+            const activePart = activePlateBySpecies[rawSpecies.id] ?? globalPartView;
+            const activeMeta = t.explore.parts[activePart];
 
             return (
               <div
-                key={species.id}
+                key={rawSpecies.id}
                 className="rounded-2xl bg-white border border-[#252C28]/10 p-4 sm:p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
@@ -434,8 +450,8 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                     />
                     <button
                       type="button"
-                      onClick={() => setLightbox({ species, part: activePart })}
-                      aria-label={`Enlarge ${species.commonName} ${activeMeta.label} image`}
+                      onClick={() => setLightbox({ species: rawSpecies, part: activePart })}
+                      aria-label={`${species.commonName} ${activeMeta.label}`}
                       className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-white/90 text-[#103426] border border-[#252C28]/15 hover:bg-white shadow-sm cursor-pointer"
                     >
                       <Maximize2 className="h-3.5 w-3.5" />
@@ -443,19 +459,20 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                   </div>
 
                   {/* 4-Part Thumbnail Switcher (Whole Body, Scales, Eyes, Tail) */}
-                  <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label={`${species.commonName} identification parts`}>
-                    {IDENTIFICATION_PARTS.map((part) => {
-                      const isSelected = activePart === part.key;
+                  <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label={species.commonName}>
+                    {IDENTIFICATION_PART_KEYS.map((partKey) => {
+                      const isSelected = activePart === partKey;
+                      const partStrings = t.explore.parts[partKey];
                       return (
                         <button
-                          key={part.key}
+                          key={partKey}
                           type="button"
                           role="tab"
                           aria-selected={isSelected}
                           onClick={() =>
                             setActivePlateBySpecies((prev) => ({
                               ...prev,
-                              [species.id]: part.key,
+                              [rawSpecies.id]: partKey,
                             }))
                           }
                           className={`rounded-lg border p-1 transition-all cursor-pointer ${
@@ -466,8 +483,8 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                         >
                           <div className="aspect-[3/2] w-full rounded overflow-hidden bg-[#18221D]">
                             <img
-                              src={plates.images[part.key]}
-                              alt={`${species.commonName} ${part.label}`}
+                              src={plates.images[partKey]}
+                              alt={`${species.commonName} ${partStrings.label}`}
                               referrerPolicy="no-referrer"
                               loading="lazy"
                               className="w-full h-full object-cover"
@@ -478,7 +495,7 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                               isSelected ? 'text-[#103426]' : 'text-[#252C28]/70'
                             }`}
                           >
-                            {part.shortLabel}
+                            {partStrings.short}
                           </span>
                         </button>
                       );
@@ -493,13 +510,13 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                           isMedSig ? 'text-red-800' : 'text-[#174B35]'
                         }`}
                       >
-                        {isMedSig ? 'Medically Significant' : species.family} ·{' '}
-                        {species.category.replace('_', ' ')}
+                        {isMedSig ? t.explore.medicallySignificant : species.family} ·{' '}
+                        {categoryLabels[rawSpecies.category]}
                       </p>
                       <button
                         type="button"
-                        onClick={() => onToggleSave(species.id)}
-                        aria-label={isSaved ? 'Remove from saved species' : 'Save species'}
+                        onClick={() => onToggleSave(rawSpecies.id)}
+                        aria-label={isSaved ? t.explore.savedOffline : t.explore.saveSpecies}
                         className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer shrink-0"
                       >
                         {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
@@ -525,10 +542,10 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => onSelectSpecies(species)}
+                    onClick={() => onSelectSpecies(rawSpecies)}
                     className="text-xs font-semibold text-[#174B35] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Read Full Profile
+                    {t.explore.readFullProfile}
                   </button>
                 </div>
               </div>
@@ -539,6 +556,8 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
 
       <IdentificationLightbox
         state={lightbox}
+        t={t}
+        language={language}
         onClose={() => setLightbox(null)}
         onChangePart={(part) =>
           setLightbox((prev) => (prev ? { ...prev, part } : null))
@@ -549,6 +568,8 @@ export const EncyclopediaScreen: React.FC<EncyclopediaProps> = ({
 };
 
 interface SpeciesDetailProps {
+  t: TranslationDictionary;
+  language: LanguageCode;
   species: SpeciesProfile;
   isSaved: boolean;
   onToggleSave: () => void;
@@ -557,37 +578,56 @@ interface SpeciesDetailProps {
 }
 
 export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
-  species,
+  t,
+  language,
+  species: rawSpecies,
   isSaved,
   onToggleSave,
   onBack,
   onFindRescuer,
 }) => {
   const [lightboxPart, setLightboxPart] = useState<IdentificationPartKey | null>(null);
-  const plates = getSpeciesIdentificationPlates(species);
+  const species = getLocalizedSpecies(rawSpecies, language);
+  const plates = getSpeciesIdentificationPlates(species, language);
+  const fT = t.explore.fields;
+
+  const cleanVal = (val: string) =>
+    !val || val === 'Information not yet verified.' ? t.explore.infoNotVerified : val;
 
   const fields: Array<{ label: string; value: string }> = [
-    { label: 'Common Name', value: species.commonName },
-    { label: 'Scientific Name', value: species.scientificName },
-    { label: 'Hindi & Regional Names', value: `${species.hindiName} · ${species.alternativeRegionalNames}` },
-    { label: 'Taxonomic Family', value: species.family },
-    { label: 'Identification Characteristics', value: species.identificationCharacteristics },
-    { label: 'Body Shape & Approximate Adult Size', value: species.bodyShapeAndSize },
-    { label: 'Scale Characteristics', value: species.scaleCharacteristics },
-    { label: 'Colour Variation', value: species.colourVariation },
-    { label: 'Geographic Distribution in India', value: species.distribution },
-    { label: 'Habitat', value: species.habitats.join(', ') || 'Information not yet verified.' },
-    { label: 'Activity Patterns', value: species.activityPattern },
-    { label: 'Diet', value: species.diet },
-    { label: 'Behaviour', value: species.behaviour },
-    { label: 'Reproduction', value: species.reproduction },
-    { label: 'Ecological Role', value: species.ecologicalRole },
-    { label: 'Conservation Status & Source', value: `${species.conservationStatus} (${species.conservationSource})` },
-    { label: 'Medical Significance', value: species.medicalSignificance },
-    { label: 'Safety Precautions', value: species.safetyPrecautions },
+    { label: fT.commonName, value: cleanVal(species.commonName) },
+    { label: fT.scientificName, value: cleanVal(species.scientificName) },
     {
-      label: 'Similar-Looking Species',
-      value: species.similarLookingSpecies.join(', ') || 'Information not yet verified.',
+      label: fT.hindiRegionalNames,
+      value: `${cleanVal(species.hindiName)} · ${cleanVal(species.alternativeRegionalNames)}`,
+    },
+    { label: fT.taxonomicFamily, value: cleanVal(species.family) },
+    { label: fT.identificationCharacteristics, value: cleanVal(species.identificationCharacteristics) },
+    { label: fT.bodyShapeSize, value: cleanVal(species.bodyShapeAndSize) },
+    { label: fT.scaleCharacteristics, value: cleanVal(species.scaleCharacteristics) },
+    { label: fT.colourVariation, value: cleanVal(species.colourVariation) },
+    { label: fT.distributionIndia, value: cleanVal(species.distribution) },
+    {
+      label: fT.habitat,
+      value: species.habitats.length > 0 ? species.habitats.join(', ') : t.explore.infoNotVerified,
+    },
+    { label: fT.activityPatterns, value: cleanVal(species.activityPattern) },
+    { label: fT.diet, value: cleanVal(species.diet) },
+    { label: fT.behaviour, value: cleanVal(species.behaviour) },
+    { label: fT.reproduction, value: cleanVal(species.reproduction) },
+    { label: fT.ecologicalRole, value: cleanVal(species.ecologicalRole) },
+    {
+      label: fT.conservationStatusSource,
+      value: `${cleanVal(species.conservationStatus)} (${cleanVal(species.conservationSource)})`,
+    },
+    { label: fT.medicalSignificance, value: cleanVal(species.medicalSignificance) },
+    { label: fT.safetyPrecautions, value: cleanVal(species.safetyPrecautions) },
+    {
+      label: fT.similarLookingSpecies,
+      value:
+        species.similarLookingSpecies.length > 0
+          ? species.similarLookingSpecies.join(', ')
+          : t.explore.infoNotVerified,
     },
   ];
 
@@ -600,7 +640,7 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Encyclopedia</span>
+          <span>{t.explore.backToEncyclopedia}</span>
         </button>
 
         <div className="flex items-center gap-2">
@@ -610,14 +650,14 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
             className="inline-flex items-center gap-2 rounded-xl border border-[#174B35]/30 bg-white px-4 py-2 text-xs font-semibold text-[#174B35] hover:bg-[#DCE7DA]/50 cursor-pointer whitespace-nowrap"
           >
             {isSaved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-            <span>{isSaved ? 'Saved Offline' : 'Save Species'}</span>
+            <span>{isSaved ? t.explore.savedOffline : t.explore.saveSpecies}</span>
           </button>
           <button
             type="button"
             onClick={onFindRescuer}
             className="rounded-xl bg-[#174B35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#103426] cursor-pointer whitespace-nowrap"
           >
-            Find a Rescuer
+            {t.explore.findRescuer}
           </button>
         </div>
       </div>
@@ -627,8 +667,8 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
           <div>
             <p className="text-xs font-medium text-[#B69A55]">
               {species.dataOrigin === 'verified_scientific'
-                ? 'Verified Scientific Content'
-                : 'Administrator-Managed Record'}{' '}
+                ? t.explore.verifiedScientificContent
+                : t.explore.adminManagedRecord}{' '}
               · {species.family}
             </p>
             <h1 className="mt-1 font-editorial text-3xl sm:text-4xl font-semibold text-[#103426]">
@@ -639,11 +679,11 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
             </p>
           </div>
 
-          {species.category === 'medically_significant' && (
+          {rawSpecies.category === 'medically_significant' && (
             <div className="rounded-2xl bg-red-50 border border-red-200 p-4 flex items-start gap-3 text-sm text-red-950">
               <ShieldAlert className="h-5 w-5 text-red-700 shrink-0 mt-0.5" />
               <p>
-                <strong>Medically Significant Species:</strong> Keep your distance at all times. Never attempt to catch, handle, or kill this snake.
+                <strong>{t.explore.medSigWarningTitle}</strong> {t.explore.medSigWarningBody}
               </p>
             </div>
           )}
@@ -652,25 +692,25 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
           <section className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-editorial text-xl font-semibold text-[#103426]">
-                Diagnostic Identification Plates
+                {t.explore.diagnosticPlatesHeading}
               </h2>
-              <span className="text-xs text-[#252C28]/60">
-                Whole Body · Scales · Eyes &amp; Head · Tail (click any plate to enlarge)
-              </span>
+              <span className="text-xs text-[#252C28]/60">{t.explore.diagnosticPlatesHint}</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {IDENTIFICATION_PARTS.map((part) => (
+              {IDENTIFICATION_PART_KEYS.map((partKey) => {
+                const pLabel = t.explore.parts[partKey].label;
+                return (
                   <button
-                    key={part.key}
+                    key={partKey}
                     type="button"
-                    onClick={() => setLightboxPart(part.key)}
+                    onClick={() => setLightboxPart(partKey)}
                     className="group text-left rounded-2xl border border-[#252C28]/12 bg-[#F6F3E9]/45 overflow-hidden hover:border-[#174B35]/60 transition-colors cursor-pointer flex flex-col"
                   >
                     <div className="relative aspect-[4/3] w-full bg-[#18221D] border-b border-[#252C28]/10 overflow-hidden">
                       <img
-                        src={plates.images[part.key]}
-                        alt={`${species.commonName} (${species.scientificName}) — ${part.label}`}
+                        src={plates.images[partKey]}
+                        alt={`${species.commonName} (${species.scientificName}) — ${pLabel}`}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                       />
@@ -679,13 +719,14 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
                       </span>
                     </div>
                     <div className="p-3.5 space-y-1">
-                      <p className="text-xs font-semibold text-[#174B35]">{part.label}</p>
+                      <p className="text-xs font-semibold text-[#174B35]">{pLabel}</p>
                       <p className="text-xs text-[#252C28]/80 leading-relaxed">
-                        {plates.captions[part.key]}
+                        {plates.captions[partKey]}
                       </p>
                     </div>
                   </button>
-                ))}
+                );
+              })}
             </div>
           </section>
 
@@ -694,17 +735,19 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
               <div key={f.label} className="py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
                 <dt className="sm:col-span-4 text-xs font-semibold text-[#103426]">{f.label}</dt>
                 <dd className="sm:col-span-8 text-sm text-[#252C28]/85 leading-relaxed">
-                  {f.value || 'Information not yet verified.'}
+                  {f.value || t.explore.infoNotVerified}
                 </dd>
               </div>
             ))}
             <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4">
-              <dt className="sm:col-span-4 text-xs font-semibold text-[#103426]">20. Verified Reference Sources</dt>
+              <dt className="sm:col-span-4 text-xs font-semibold text-[#103426]">
+                {t.explore.verifiedReferenceSourcesHeading}
+              </dt>
               <dd className="sm:col-span-8 text-xs text-[#252C28]/80 space-y-1">
                 {species.referenceSources.length > 0 ? (
                   species.referenceSources.map((src, i) => <div key={i}>• {src}</div>)
                 ) : (
-                  <div>Information not yet verified.</div>
+                  <div>{t.explore.infoNotVerified}</div>
                 )}
               </dd>
             </div>
@@ -713,7 +756,9 @@ export const SpeciesDetailScreen: React.FC<SpeciesDetailProps> = ({
       </div>
 
       <IdentificationLightbox
-        state={lightboxPart ? { species, part: lightboxPart } : null}
+        state={lightboxPart ? { species: rawSpecies, part: lightboxPart } : null}
+        t={t}
+        language={language}
         onClose={() => setLightboxPart(null)}
         onChangePart={(part) => setLightboxPart(part)}
       />
@@ -772,7 +817,14 @@ export const EmergencyScreen: React.FC<{
           </a>
           <button
             type="button"
-            onClick={() => onNavigate('hospital_search')}
+            onClick={() => {
+              const el = document.getElementById('nearby-hospitals-search');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              } else {
+                onNavigate('hospital_search');
+              }
+            }}
             className="inline-flex items-center gap-2 rounded-xl bg-red-950/70 px-5 py-3 text-sm font-semibold text-white hover:bg-red-950 transition-colors cursor-pointer"
           >
             <Hospital className="h-4 w-4" />
@@ -781,6 +833,9 @@ export const EmergencyScreen: React.FC<{
         </div>
         <p className="text-xs text-red-100/90">{t.emergency.callNote}</p>
       </div>
+
+      {/* Nearby Hospitals Search via Google Maps */}
+      <NearbyHospitalSearch id="nearby-hospitals-search" t={t.hospitalSearch} />
 
       {/* Interactive Animated Cartoon Explanation (How to Stay Away & Snakebite Response) */}
       <EmergencyAnimatedGuide language={language} />
@@ -835,13 +890,9 @@ export const SafetyCentreScreen: React.FC<{
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="space-y-2">
-        <p className="text-xs font-medium text-[#B69A55]">Public Safety &amp; Coexistence</p>
+        <p className="text-xs font-medium text-[#B69A55]">{t.education.safetySubtitle}</p>
         <h1 className="font-editorial text-3xl font-semibold text-[#103426]">{t.nav.safety}</h1>
-        <p className="text-sm text-[#252C28]/80 max-w-2xl">
-          {language === 'hi'
-            ? 'साँपों के व्यवहार को समझें और घर व आसपास सुरक्षित सह-अस्तित्व के उपाय जानें।'
-            : 'Clear, practical guidance for Indian homes, farms, children, and pets.'}
-        </p>
+        <p className="text-sm text-[#252C28]/80 max-w-2xl">{t.education.safetyIntro}</p>
       </div>
 
       <div className="space-y-4">
@@ -861,17 +912,17 @@ export const SafetyCentreScreen: React.FC<{
                 <li key={i}>{pt}</li>
               ))}
             </ul>
-            <p className="text-xs text-[#252C28]/55 pt-1">Source: {topic.source}</p>
+            <p className="text-xs text-[#252C28]/55 pt-1">
+              {t.education.sourceLabel} {topic.source}
+            </p>
           </article>
         ))}
       </div>
 
       <div className="rounded-2xl bg-[#174B35] text-white p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-semibold">Need a trained professional right now?</p>
-          <p className="text-xs text-[#DCE7DA] mt-0.5">
-            Never try to capture or move a snake yourself.
-          </p>
+          <p className="font-semibold">{t.education.needRescuerTitle}</p>
+          <p className="text-xs text-[#DCE7DA] mt-0.5">{t.education.needRescuerBody}</p>
         </div>
         <button
           type="button"
@@ -917,11 +968,9 @@ export const AcademyAndEducationViews: React.FC<{
     return (
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="space-y-2">
-          <p className="text-xs font-medium text-[#B69A55]">Science vs Misconceptions</p>
+          <p className="text-xs font-medium text-[#B69A55]">{t.education.mythsSubtitle}</p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">{t.nav.myths}</h1>
-          <p className="text-sm text-[#252C28]/80">
-            Evidence-based answers to common Indian myths about snakes.
-          </p>
+          <p className="text-sm text-[#252C28]/80">{t.education.mythsIntro}</p>
         </div>
 
         <div className="space-y-4">
@@ -929,7 +978,7 @@ export const AcademyAndEducationViews: React.FC<{
             <div key={item.id} className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-red-800">
-                  Myth · Verdict: {item.verdict}
+                  {t.education.mythVerdictPrefix} {t.education.verdictLabels[item.verdict] || item.verdict}
                 </span>
                 <span className="text-xs text-[#252C28]/55">{item.source}</span>
               </div>
@@ -938,7 +987,7 @@ export const AcademyAndEducationViews: React.FC<{
               </h2>
               <div className="rounded-xl bg-[#DCE7DA]/50 p-4 space-y-1.5">
                 <p className="text-sm font-semibold text-[#174B35]">
-                  Fact: {language === 'hi' ? item.factHi : item.factEn}
+                  {t.education.factPrefix} {language === 'hi' ? item.factHi : item.factEn}
                 </p>
                 <p className="text-sm text-[#252C28]/85 leading-relaxed">
                   {language === 'hi' ? item.scienceHi : item.scienceEn}
@@ -961,13 +1010,15 @@ export const AcademyAndEducationViews: React.FC<{
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Learning Academy</span>
+          <span>{t.education.backToAcademy}</span>
         </button>
 
         <article className="rounded-3xl bg-white p-6 sm:p-8 border border-[#252C28]/10 space-y-6">
           <div>
             <p className="text-xs font-medium text-[#B69A55]">
-              {selectedLesson.level.toUpperCase()} · {selectedLesson.topicTag} · {selectedLesson.readTime}
+              {t.education.levelLabels[selectedLesson.level]} ·{' '}
+              {language === 'hi' ? selectedLesson.topicTagHi || selectedLesson.topicTag : selectedLesson.topicTag} ·{' '}
+              {language === 'hi' ? selectedLesson.readTimeHi || selectedLesson.readTime : selectedLesson.readTime}
             </p>
             <h1 className="mt-1 font-editorial text-3xl font-semibold text-[#103426]">
               {language === 'hi' ? selectedLesson.titleHi : selectedLesson.titleEn}
@@ -991,12 +1042,14 @@ export const AcademyAndEducationViews: React.FC<{
           </div>
 
           <div className="rounded-2xl bg-[#DCE7DA]/60 p-4 text-sm text-[#103426]">
-            <strong>Key Takeaway: </strong>
+            <strong>{t.education.keyTakeawayPrefix} </strong>
             {language === 'hi' ? selectedLesson.keyTakeawayHi : selectedLesson.keyTakeawayEn}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#252C28]/10">
-            <span className="text-xs text-[#252C28]/60">Reference: {selectedLesson.source}</span>
+            <span className="text-xs text-[#252C28]/60">
+              {t.education.referencePrefix} {selectedLesson.source}
+            </span>
             <button
               type="button"
               onClick={() => onCompleteLesson(selectedLesson.id)}
@@ -1007,7 +1060,7 @@ export const AcademyAndEducationViews: React.FC<{
               }`}
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>{isCompleted ? 'Lesson Completed' : 'Mark Lesson Complete'}</span>
+              <span>{isCompleted ? t.education.lessonCompleted : t.education.markLessonComplete}</span>
             </button>
           </div>
         </article>
@@ -1035,15 +1088,15 @@ export const AcademyAndEducationViews: React.FC<{
           className="inline-flex items-center gap-2 text-sm font-medium text-[#174B35] hover:underline cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Learning Academy</span>
+          <span>{t.education.backToAcademy}</span>
         </button>
 
         <div className="rounded-2xl bg-white p-6 border border-[#252C28]/10 space-y-2">
           <h1 className="font-editorial text-2xl sm:text-3xl font-semibold text-[#103426]">
-            SarpaSaathi Conservation &amp; Safety Assessment
+            {t.education.assessmentTitle}
           </h1>
           <p className="text-sm text-[#252C28]/80">
-            Score 75% or higher across all {QUIZ_QUESTIONS.length} questions to earn your verified completion record.
+            {t.education.assessmentIntro} ({QUIZ_QUESTIONS.length})
           </p>
         </div>
 
@@ -1098,17 +1151,16 @@ export const AcademyAndEducationViews: React.FC<{
           {submittedScore !== null ? (
             <div className="space-y-1">
               <p className="text-base font-semibold text-[#103426] tabular-nums">
-                Score: {submittedScore}% ({submittedScore >= 75 ? 'Assessment Passed' : 'Review lessons and try again'})
+                {t.education.scorePrefix} {submittedScore}% (
+                {submittedScore >= 75 ? t.education.assessmentPassed : t.education.assessmentRetry})
               </p>
               {submittedScore >= 75 && (
-                <p className="text-xs text-[#174B35]">
-                  Certificate of Coexistence Awareness recorded on your profile.
-                </p>
+                <p className="text-xs text-[#174B35]">{t.education.certificateIssuedNote}</p>
               )}
             </div>
           ) : (
             <span className="text-xs text-[#252C28]/65">
-              Answered {Object.keys(answers).length} of {QUIZ_QUESTIONS.length} questions
+              {t.education.answeredProgress} {Object.keys(answers).length} / {QUIZ_QUESTIONS.length}
             </span>
           )}
 
@@ -1122,7 +1174,7 @@ export const AcademyAndEducationViews: React.FC<{
                 }}
                 className="rounded-xl border border-[#174B35]/30 px-4 py-2 text-sm font-medium text-[#174B35] cursor-pointer"
               >
-                Retake Quiz
+                {t.education.retakeQuiz}
               </button>
             ) : (
               <button
@@ -1131,7 +1183,7 @@ export const AcademyAndEducationViews: React.FC<{
                 onClick={handleGrade}
                 className="rounded-xl bg-[#174B35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#103426] disabled:opacity-50 cursor-pointer"
               >
-                Submit Assessment
+                {t.education.submitAssessment}
               </button>
             )}
           </div>
@@ -1148,18 +1200,20 @@ export const AcademyAndEducationViews: React.FC<{
     <div className="space-y-6">
       <div className="rounded-3xl bg-white border border-[#252C28]/10 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center space-y-4">
-          <p className="text-xs font-medium text-[#B69A55]">Fact-Checked Herpetology Education</p>
+          <p className="text-xs font-medium text-[#B69A55]">{t.education.academySubtitle}</p>
           <h1 className="font-editorial text-3xl font-semibold text-[#103426]">
-            Snake Learning Academy
+            {t.education.academyTitle}
           </h1>
-          <p className="text-sm text-[#252C28]/80 leading-relaxed">
-            Explore snake anatomy, sensory biology, ecological roles, and conservation. Complete all lessons and pass the assessment to earn your awareness certificate.
-          </p>
+          <p className="text-sm text-[#252C28]/80 leading-relaxed">{t.education.academyIntro}</p>
           <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-medium text-[#103426] tabular-nums">
             <span>
-              Lessons Completed: {completedLessonIds.length}/{LEARNING_LESSONS.length} ({progressPct}%)
+              {t.education.lessonsCompletedLabel} {completedLessonIds.length}/{LEARNING_LESSONS.length} ({progressPct}%)
             </span>
-            {bestQuiz !== null && <span>Best Quiz Score: {bestQuiz}%</span>}
+            {bestQuiz !== null && (
+              <span>
+                {t.education.bestQuizScoreLabel} {bestQuiz}%
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap gap-3 pt-1">
             <button
@@ -1168,7 +1222,7 @@ export const AcademyAndEducationViews: React.FC<{
               className="inline-flex items-center gap-2 rounded-xl bg-[#174B35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#103426] cursor-pointer"
             >
               <Award className="h-4 w-4" />
-              <span>Take Assessment Quiz</span>
+              <span>{t.education.takeAssessmentBtn}</span>
             </button>
             <button
               type="button"
@@ -1183,7 +1237,7 @@ export const AcademyAndEducationViews: React.FC<{
         <div className="lg:col-span-5 bg-[#F6F3E9] min-h-[200px]">
           <img
             src="/src/assets/images/academy_snake_ecology_1795691048960.jpg"
-            alt="Ecological coexistence illustration of snakes in Indian agricultural and riparian habitats"
+            alt={t.education.academyTitle}
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
@@ -1195,11 +1249,9 @@ export const AcademyAndEducationViews: React.FC<{
           <div className="flex items-center gap-3">
             <Award className="h-7 w-7 text-[#B69A55] shrink-0" />
             <div>
-              <p className="font-editorial text-lg font-semibold">
-                Certificate of Snake Coexistence Awareness Issued
-              </p>
+              <p className="font-editorial text-lg font-semibold">{t.education.certificateTitle}</p>
               <p className="text-xs text-[#DCE7DA]">
-                Awarded after passing the SarpaSaathi assessment ({bestQuiz ?? 75}%+) · {certificateIssuedAt}
+                {t.education.certificateSub} ({bestQuiz ?? 75}%+) · {certificateIssuedAt}
               </p>
             </div>
           </div>
@@ -1217,9 +1269,16 @@ export const AcademyAndEducationViews: React.FC<{
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs text-[#252C28]/60">
                   <span>
-                    {lesson.level.toUpperCase()} · {lesson.topicTag}
+                    {t.education.levelLabels[lesson.level]} ·{' '}
+                    {language === 'hi' ? lesson.topicTagHi || lesson.topicTag : lesson.topicTag}
                   </span>
-                  <span>{done ? 'Completed' : lesson.readTime}</span>
+                  <span>
+                    {done
+                      ? t.education.completedBadge
+                      : language === 'hi'
+                      ? lesson.readTimeHi || lesson.readTime
+                      : lesson.readTime}
+                  </span>
                 </div>
                 <h2 className="font-editorial text-xl font-semibold text-[#103426]">
                   {language === 'hi' ? lesson.titleHi : lesson.titleEn}
@@ -1233,7 +1292,7 @@ export const AcademyAndEducationViews: React.FC<{
                 onClick={() => onSelectLesson(lesson)}
                 className="self-start text-sm font-semibold text-[#174B35] hover:underline cursor-pointer"
               >
-                {done ? 'Review Lesson' : 'Start Lesson'}
+                {done ? t.education.reviewLesson : t.education.startLesson}
               </button>
             </div>
           );
